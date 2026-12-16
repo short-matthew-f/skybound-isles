@@ -278,30 +278,43 @@ export function undoEdit(s) {
   Object.assign(b, previous)
   return true
 }
+// Indexed by the number of consecutive faces beyond the first three.
+// The dice guide and the hand evaluator use the same ranks and bonuses.
+export const sequences = [
+  ['Run', 45],
+  ['Small Straight', 90],
+  ['Large Straight', 135],
+  ['Perfect Straight', 180],
+]
 export function pattern(d) {
   const counts = Array(7).fill(0)
   for (const n of d) counts[n]++
   let streak = 0,
-    run = 0
-  for (const n of counts) {
-    streak = n ? streak + 1 : 0
-    run = Math.max(run, streak)
+    run = 0,
+    start = 0
+  for (let face = 1; face <= 6; face++) {
+    streak = counts[face] ? streak + 1 : 0
+    if (streak > run) {
+      run = streak
+      start = face - run + 1
+    }
   }
   const top = Math.max(...counts),
-    pairs = counts.filter((n) => n >= 2).length
+    pairs = counts.filter((n) => n >= 2).length,
+    sequence = sequences[run - 3]
   const choices = [
-    ['High roll', 0],
+    sequence ?? ['High roll', 0],
     ['Pair', pairs ? 25 : 0],
     ['Two pair', pairs >= 2 ? 55 : 0],
     ['Triple', top >= 3 ? 80 : 0],
-    ['Straight', run >= 3 ? (run - 2) * 45 : 0],
     ['Full house', top === 3 && pairs >= 2 ? 135 : 0],
     ['Four alike', top === 4 ? 170 : 0],
     ['Five alike', top === 5 ? 270 : 0],
     ['Six alike', top === 6 ? 400 : 0],
   ]
   const [name, bonus] = choices.reduce((a, b) => (b[1] > a[1] ? b : a))
-  return { name, bonus, counts, run, top, pairs, sum: d.reduce((a, b) => a + b, 0) }
+  const faces = name === sequence?.[0] ? Array.from({ length: run }, (_, i) => start + i).join('–') : ''
+  return { name, bonus, counts, run, faces, top, pairs, sum: d.reduce((a, b) => a + b, 0) }
 }
 export function score(s, t) {
   const kit = diceKit(s, t),

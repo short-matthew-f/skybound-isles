@@ -16,6 +16,7 @@ import {
   equip,
   skies,
   rules,
+  sequences,
   score,
   gearRules,
 } from './dice.js'
@@ -556,10 +557,16 @@ export function voyageView(ui) {
             ['Pair', 25],
             ['Two pair', 55],
             ['Triple', 80],
-            ['Straight of 3, 4, 5 or 6', '45 / 90 / 135 / 180'],
             ['Full house', 135],
             ['4, 5 or 6 alike', '170 / 270 / 400'],
           ].map(([a, b]) => line(a, '+' + b + '%')),
+        ) +
+        tag('Runs and straights') +
+        note(
+          'Count the longest sequence of consecutive faces in any order. Each face counts once. A roll of 4, 1, 6, 5, 2 gives a Run of 4–5–6.',
+        ) +
+        list(
+          sequences.map(([name, bonus], i) => line(name + ' • ' + (i + 3) + ' faces', '+' + bonus + '%')),
         ) +
         tag('Your build') +
         line('Rerolls • Edits', kit.rolls + ' • ' + kit.changes) +
@@ -748,6 +755,7 @@ export function voyageView(ui) {
       '<div class="mini-hand">' +
         list(b.dice.map(die)) +
         '</div>' +
+        (hand.faces ? tag(hand.name + ' • ' + hand.faces) : '') +
         (hand.hunt
           ? note(
               'Hunt • ' +
@@ -1016,7 +1024,7 @@ export function voyageView(ui) {
       if (r === 0)
         return [
           'Tap a die, then edit or reroll. Pairs hit harder.',
-          'Try three in a row. Rerolls refill each turn.',
+          'Try a Run of three. Rerolls refill each turn.',
           'New die! Match more faces for bigger hits.',
           'Expecting a big hit? Guard blocks and refills FP.',
           'Tap the hand name to see all your bonuses.',
@@ -1205,6 +1213,7 @@ export function voyageView(ui) {
       label(
         '<span class="hand-line"><strong>' +
           hand.name +
+          (hand.faces && hand.run === 3 ? ' <span class="run-faces">' + hand.faces + '</span>' : '') +
           '</strong><b>×' +
           (hand.power / 100).toFixed(2) +
           ' ›</b></span>' +

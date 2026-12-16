@@ -390,11 +390,16 @@
   gap: 5px;
 }
 .hand-line strong {
-  font-size: 23px;
+  font-size: clamp(18px, 5.55vw, 23px);
+}
+.hand-line .run-faces {
+  color: #80f8db;
+  white-space: nowrap;
 }
 .hand-line b {
   color: #ffda6c;
   font: 16px Retro;
+  white-space: nowrap;
 }
 .dice-mat small {
   font-size: 18px;

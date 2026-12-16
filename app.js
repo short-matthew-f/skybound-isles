@@ -343,7 +343,7 @@ function help(back = close) {
     [
       'die',
       'Your first roll',
-      'Tap one die. Reroll it for a random face, or use a move from your pack to set its value. Try two of a kind or three consecutive faces. Order doesn’t matter.',
+      'Tap one die. Reroll it for a random face, or use a move from your pack to set its value. Three consecutive faces make a Run. Four, five or six make stronger straights. Order doesn’t matter.',
       'Watch the damage on the attack buttons change. Tap your hand name to see why. Attack, Guard or use an art to play the hand. Your dice and edits refresh each turn.',
       'FP is focus. Attack to recover 1, or Guard to block 80% and recover 3. If you see Shell, try magic from Arts & tonics.',
     ],
