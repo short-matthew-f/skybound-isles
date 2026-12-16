@@ -20,18 +20,64 @@
   --gold: #ffcf50;
   --paper: #fff8d9;
   --ocean: #193462;
-  --top: max(12px, env(safe-area-inset-top));
-  --bottom: max(14px, env(safe-area-inset-bottom));
-  --height: 100vh;
-  --height: 100dvh;
+  --sky: #204378;
+  --deep: #0e1b3d;
+  --inset-top: env(safe-area-inset-top, 0px);
+  --inset-bottom: env(safe-area-inset-bottom, 0px);
+  --play-top: var(--inset-top);
+  --play-bottom: var(--inset-bottom);
+  --top: max(12px, var(--play-top));
+  --bottom: max(14px, var(--play-bottom));
+  --visible: 100vh;
+  --height: var(--visible);
+  height: var(--height);
+  overflow: hidden;
+  overscroll-behavior: none;
   color-scheme: dark;
-  background: #138bf6;
+  background: var(--deep);
   font:
     20px/1.13 Text,
     monospace;
   color: var(--paper);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+}
+@supports (height: 100dvh) {
+  :root {
+    --visible: 100dvh;
+  }
+}
+#status-edge {
+  display: none;
+}
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  :root {
+    /* Older Home Screen installs draw under the clock, but can launch with
+       dvh one status bar short. New installs can exclude it with a zero inset.
+       Size the root itself and never add the inset to a full-height viewport. */
+    --height: min(100vh, var(--visible) + var(--inset-top));
+  }
+  @media (max-width: 500px) and (orientation: portrait) {
+    :root {
+      /* The native fade can extend below the inset on translucent installs.
+         When iOS already reserves the bar, only the painted edge is needed. */
+      --play-top: max(12px, var(--inset-top) + min(48px, 3 * var(--inset-top)));
+    }
+    #status-edge {
+      display: block;
+      position: fixed;
+      inset: 0 0 auto;
+      height: max(12px, var(--inset-top));
+      background-color: var(--sky);
+      pointer-events: none;
+      z-index: 20;
+    }
+  }
+  @media (max-width: 500px) and (max-aspect-ratio: 1/2) {
+    :root {
+      --play-bottom: max(24px, var(--inset-bottom));
+    }
+  }
 }
 * {
   box-sizing: border-box;
@@ -44,9 +90,8 @@ body {
   margin: 0;
   overflow: hidden;
   overscroll-behavior: none;
-  position: fixed;
-  inset: 0;
-  height: var(--height);
+  position: relative;
+  height: 100%;
 }
 #scene {
   position: absolute;
@@ -427,6 +472,7 @@ button.selected {
   overflow: auto;
 }
 .play #game {
+  container: playfield / size;
   padding: var(--top) 8px var(--bottom);
 }
 .hud > img {
@@ -459,7 +505,7 @@ button.selected {
   border-radius: 2px;
 }
 #world {
-  max-width: calc(var(--height) - var(--top) - var(--bottom) - 322px);
+  max-width: calc(var(--height) - var(--top) - var(--bottom) - 338px);
   min-width: 235px;
   flex-shrink: 0;
   margin: 6px 0;
@@ -524,25 +570,32 @@ nav img.sprite {
   width: 26px;
 }
 @media (max-width: 500px) {
-  .play #game {
-    padding: 0;
-    background: var(--ink);
+  .play #scene {
+    display: none;
   }
-  .console {
+  .play #game {
+    /* The background reaches the edges. Only the space between the safe
+       areas scrolls, including when a reward has extra lines of text. */
+    padding: var(--play-top) 0 var(--play-bottom);
+    background: linear-gradient(var(--sky) var(--play-top), #11284e 46%, var(--deep));
+  }
+  .play #game > .console {
+    background: transparent;
     border: 0;
     border-radius: 0;
     box-shadow: none;
-    padding: max(6px, env(safe-area-inset-top)) 9px max(7px, env(safe-area-inset-bottom));
+    padding: 6px 9px 7px;
+    overscroll-behavior: contain;
     height: 100%;
   }
 }
-@media (max-height: 710px) {
+@container playfield (max-height: 710px) {
   .pad {
     grid-template-rows: repeat(3, 38px);
     grid-template-columns: repeat(3, 44px);
   }
   #world {
-    max-width: calc(var(--height) - var(--top) - var(--bottom) - 266px);
+    max-width: calc(var(--height) - var(--top) - var(--bottom) - 282px);
   }
   .mission {
     font-size: 18px;

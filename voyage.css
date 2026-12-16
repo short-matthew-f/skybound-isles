@@ -231,8 +231,19 @@
 .draft,
 .clear-screen {
   text-align: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: clamp(6px, 1.9vh, 18px);
+}
+.draft {
+  justify-content: space-between;
+  gap: 5px;
+}
+/* Center when there's room. Overflow must stay reachable from the top. */
+.clear-screen > :first-child {
+  margin-top: auto;
+}
+.clear-screen > :last-child {
+  margin-bottom: auto;
 }
 .draft .deck {
   color: #e1f5ff;
@@ -493,10 +504,9 @@
     inset 0 -5px #332162,
     0 2px #101936;
 }
-@media (max-height: 745px) {
+@container playfield (max-height: 745px) {
   .port,
-  .roll-fight,
-  .draft {
+  .roll-fight {
     gap: 5px;
   }
   .port .weather {
@@ -562,6 +572,8 @@
   .vista.arena {
     min-height: 98px;
   }
+}
+@container playfield (max-height: 685px) {
   .blessing {
     font-size: 18px;
     padding: 8px;
@@ -572,11 +584,8 @@
   .draft .deck {
     gap: 1px;
   }
-  .draft {
-    justify-content: safe center;
-  }
 }
-@media (max-height: 620px), (max-width: 355px) {
+@container playfield (max-height: 620px) or (max-width: 355px) {
   .port,
   .roll-fight {
     gap: 3px;
@@ -663,12 +672,6 @@
   }
   .draft .blessing small {
     font-size: 16px;
-  }
-}
-@media (max-height: 520px) {
-  .draft,
-  .clear-screen {
-    justify-content: flex-start;
   }
 }
 @media (min-width: 501px) and (max-height: 820px) {
