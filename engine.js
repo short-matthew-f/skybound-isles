@@ -1,4 +1,5 @@
-import { activeCrew, rollHand, score, recruit } from './dice.js'
+import { relics, relicById, onHunt } from './relics.js'
+import { activeCrew, rollHand, score, recruit, rules } from './dice.js'
 import { applySkills } from './skills.js'
 export { branches, nodes, bonds } from './skills.js'
 import { region, zone, mark } from './world.js'
@@ -28,6 +29,10 @@ export const gear = {
   watch: ['Timepiece', '00 10 11', 'crit', 10, 'Start fights with a charged hit', 'clock'],
   wing: ['Sun feather', '00 11 21 10', 'atk', 8, 'Next to lantern • +10 magic', 'wing'],
   crown: ['Night crown', '00 20 01 11 21', 'hp', 40, 'Next to opal • +7 armor', 'crown'],
+}
+export const storyGoods = Object.keys(gear)
+for (const { id, name, shape, stat, base, link, linked } of relics) {
+  gear[id] = [name, shape, stat, base, 'Touch ' + gear[link][0] + ' • ' + rules[linked][1], id]
 }
 export const goods = Object.keys(gear)
 export const labels = { atk: 'Attack', mag: 'Magic', def: 'Armor', hp: 'Life', crit: 'Crit %', fp: 'Focus' }
@@ -181,9 +186,10 @@ export function stats(s) {
         )
       ) {
         t.links[id] = other
-        t[key] = (t[key] || 0) + num
+        if (key) t[key] = (t[key] || 0) + num
       }
     }
+    if (relicById[id]) link(relicById[id].link)
     if (id === 'blade') link('shield', 'atk', 3)
     if (id === 'rod') link('stone', 'mag', 4)
     if (id === 'bow') link('boots', 'crit', 12)
@@ -234,7 +240,7 @@ export function encounter(s, kind = 'wild', id = 0, random = Math.random) {
   let hp = Math.round((12 + l * 3.2) * (boss ? (side ? 16 : 21 + s.r) : elite ? 11 : 6.4 + random() * 2))
   if (v) {
     const size = [4.4, 5.5, 10, 8, 13, 27][v.stage]
-    hp = Math.round((13 + l * 3.3) * size * (1 + r * 0.075) * (1 + v.heat * 0.22))
+    hp = Math.round((13 + l * 3.3) * size * (1 + r * 0.075) * (1 + v.heat * 0.22) * (onHunt(v) ? 1.35 : 1))
   }
   s.battle = {
     kind,
@@ -379,6 +385,7 @@ export function turn(s, k, rand = Math.random) {
     spell = false,
     stun = false,
     charge = 0
+  if (hand.hunt?.met) b.found = true
   const focused = b.fp === t.fp
   b.fp -= a[2]
   if (k === 'attack') {

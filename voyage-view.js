@@ -1,10 +1,12 @@
-import { icon, portrait, landscape, beasts } from './art.js'
+import { relics, relicById, huntGoal, huntYield } from './relics.js'
+import { icon, portrait, landscape, beasts, chart } from './art.js'
 import { story } from './story.js'
 import {
   crew,
   activeCrew,
   diceKit,
   changeDie,
+  undoEdit,
   resultFace,
   describe,
   equip,
@@ -40,6 +42,7 @@ import {
   petFor,
   beginVoyage,
   draft,
+  takeRoute,
   returnToPort,
 } from './voyage.js'
 
@@ -219,6 +222,8 @@ export function voyageView(ui) {
       'Dice Voyages',
       tag('Win six battles') +
         '<p>Take down the guardian to reach the next world. Win fights to gain dice, pick temporary powers and meet companions. Your life carries over between fights.</p>' +
+        tag('At the crossroads') +
+        '<p>After fights two and four, choose a port for healing and supplies or hunt a relic. On a hunt, use any action with the displayed hand, then beat the elite. Miss the goal and you still get the normal loot.</p>' +
         tag('Keep the haul') +
         '<p>Your skills, crew, loot and levels stay with you in Story and Voyages. You can retry every fight. Leaving a voyage only ends its temporary powers.</p>' +
         tag('Hunt gear') +
@@ -448,6 +453,7 @@ export function voyageView(ui) {
         '</b></div>' +
         line('Base ' + labels[gear[id][2]], '+' + gearPower(it)) +
         note(describe(gearRules[id])) +
+        (relicById[id] ? note(gear[id][4]) : '') +
         (cost
           ? line('Spare copies', it.copies + ' / ' + cost) +
             bar(it.copies, cost, 'xp') +
@@ -480,7 +486,12 @@ export function voyageView(ui) {
           ? tag('Uncollected') +
             list(
               other.map((k) =>
-                line(lootIcon(k) + ' ' + name(k), story[drops.findIndex((pool) => pool.includes(k))].town),
+                line(
+                  lootIcon(k) + ' ' + name(k),
+                  relicById[k]
+                    ? 'Hunt • ' + story[relics.indexOf(relicById[k])].town
+                    : story[drops.findIndex((pool) => pool.includes(k))].town,
+                ),
               ),
             )
           : '') +
@@ -495,6 +506,7 @@ export function voyageView(ui) {
       'Dice guide',
       tag('Tap a die, then edit or reroll') +
         '<p>Build the best hand before acting. Rerolls and edits refill every turn. Dice affect every attack and spell. The damage on each button includes critical hits and Shell.</p>' +
+        note('Tap the hand name to see each bonus. Undo restores an edit until your next reroll or action.') +
         tag('Break a boss') +
         note(
           'Match the goal over the arena for +1.00 to your multiplier and 50 extra points of block, capped at 90%. At half life the goal changes.',
@@ -561,10 +573,148 @@ export function voyageView(ui) {
         }),
     )
   }
+  function prepare(s) {
+    return (
+      '<div class="prep">' +
+      btn(icon('bag') + 'Pack', pack) +
+      btn('Skills' + (s.points ? ' +' : ''), tree) +
+      btn('Forge', () => forge()) +
+      btn('Crew', () => party()) +
+      '</div>'
+    )
+  }
+  function routeChoice(s, v) {
+    const { r, stage } = v,
+      a = story[r],
+      item = relics[r],
+      qty = huntYield(v)
+    const sail = (path) => () => {
+      if (takeRoute(s, path)) {
+        tone(79, 0.15)
+        close()
+      }
+    }
+    const suppliesReward = stage === 2 ? '2 gems' : name(v.target) + ' ×1'
+    const supplies = a.areas[stage - 1],
+      ruins = a.areas[stage === 2 ? 6 : 8]
+    const details = () =>
+      panel(
+        item.name,
+        '<div class="forge-title">' +
+          lootIcon(item.id) +
+          text(item.name + note('Relic • ' + a.town)) +
+          '</div>' +
+          line('Base ' + labels[item.stat], '+' + item.base) +
+          tag(rules[item.rule][0]) +
+          note(rules[item.rule][1]) +
+          tag('Pack link') +
+          note(gear[item.id][4]) +
+          tag('Hunt • ' + huntGoal(v)[0]) +
+          '<p>Use any action with this hand once, then win to claim the relic. You still keep the regular rewards if you miss it. Higher Heat adds copies at 2 and 4.</p>' +
+          primary('Back to the chart', close),
+      )
+    game.innerHTML =
+      '<section class="console crossroads">' +
+      '<div class="chart-title"><strong>Choose a route</strong>' +
+      note(a.town + ' • Fight ' + (stage + 1) + '/6') +
+      '</div>' +
+      '<div class="sea-chart"><img alt="" src="' +
+      chart(r, item.id) +
+      '"></div>' +
+      '<div class="clue">' +
+      portrait(r) +
+      text('<b>' + a.guest + '</b>　' + (stage === 2 ? item.clue : item.returnClue)) +
+      '</div>' +
+      '<div class="route-options">' +
+      label(
+        icon('heart') +
+          text('<b>Port</b> • ' + supplies + note('Full life now • Win for ' + suppliesReward)) +
+          '<span>›</span>',
+        sail('port'),
+        'product safe-port',
+        'Take the port route',
+      ) +
+      label(
+        lootIcon(item.id) +
+          text(
+            '<b>Hunt</b> • ' +
+              ruins +
+              note('Elite +35% life • Play ' + huntGoal(v)[0].toLowerCase()) +
+              note('Meet goal once + win • ' + item.name + ' ×' + qty),
+          ) +
+          '<span>›</span>',
+        sail('hunt'),
+        'product hunt-route',
+        'Hunt for ' + item.name,
+      ) +
+      '</div>' +
+      label(text('Inspect ' + item.name + ' ›'), details, 'inspect') +
+      prepare(s) +
+      '<div class="route-footer">' +
+      text(icon('heart') + s.hp + '/' + stats(s).hp) +
+      btn('End voyage', leave, 'flee') +
+      '</div></section>'
+  }
+  function breakdown(hand, kit, b) {
+    const sourceName = (id) => gear[id]?.[0] ?? id
+    const linked = stats(state()).links
+    const pair = (id) => sourceName(id) + ' + ' + sourceName(linked[id])
+    const statName = { power: 'Damage multiplier', block: 'Block', heal: 'Life', focus: 'Focus' }
+    const value = (n, k) => (k === 'power' ? (n / 100).toFixed(2) : n + (k === 'focus' ? ' FP' : '%'))
+    const group = (k) => {
+      const rows = hand.lines.filter((l) => l.stat === k)
+      if (!rows.length) return ''
+      return (
+        '<div class="bonus-group">' +
+        tag(statName[k] + ' • ' + (k === 'power' ? '×' : '') + value(hand[k], k)) +
+        list(
+          rows.map(({ amount, label, sources }) =>
+            line(
+              label +
+                (sources.length
+                  ? note(sources.map(label === 'Gear links' ? pair : sourceName).join(' • '))
+                  : ''),
+              (amount > 0 ? '+' : '') + value(amount, k),
+            ),
+          ),
+        ) +
+        '</div>'
+      )
+    }
+    const editing = kit.sources.filter(
+      ([key]) => kit.edits.includes(key) || ['reroll', 'craft', 'weight', 'echo'].includes(key),
+    )
+    panel(
+      hand.name + ' • ×' + value(hand.power, 'power'),
+      '<div class="mini-hand">' +
+        list(b.dice.map(die)) +
+        '</div>' +
+        (hand.hunt
+          ? note(
+              'Hunt • ' +
+                hand.hunt.label +
+                ' • ' +
+                (b.found ? 'Done' : hand.hunt.met ? 'Act now to secure' : 'Keep rolling'),
+            )
+          : '') +
+        list(Object.keys(statName).map(group)) +
+        note(
+          'The multiplier applies to outgoing damage. Healing and focus show the dice contribution before combat modifiers and caps.',
+        ) +
+        tag('Die controls') +
+        line('Rerolls • Edits', kit.rolls + ' • ' + kit.changes) +
+        list(editing.map(([key, src]) => line(sourceName(src), rules[key][0]))) +
+        btn('All dice rules', () => guide(() => breakdown(hand, kit, b))) +
+        primary('Back to battle', close),
+      close,
+      'hand-report',
+    )
+  }
   function stageWin() {
     const s = state(),
       v = s.voyage,
       { enemy, xp, gold, gems, tonic, extra, ding: lv, damage, first } = v.report
+    if (v.fork) return routeChoice(s, v)
     if (v.stage === 6) {
       const r = v.r
       const back = () => {
@@ -648,15 +798,14 @@ export function voyageView(ui) {
       list(v.choices.map(choice)) +
       '</div>' +
       '<b>Next • ' +
-      (v.stage === 5 ? story[v.r].boss : 'Fight ' + (v.stage + 1) + ' / 6') +
+      ([2, 4].includes(v.stage)
+        ? 'Choose a route'
+        : v.stage === 5
+          ? story[v.r].boss
+          : 'Fight ' + (v.stage + 1) + ' / 6') +
       ([2, 4].includes(v.stage) ? ' • +1 die' : '') +
       '</b>' +
-      '<div class="prep">' +
-      btn(icon('bag') + 'Pack', pack) +
-      btn('Skills' + (s.points ? ' +' : ''), tree) +
-      btn('Forge', () => forge()) +
-      btn('Crew', () => party()) +
-      '</div>' +
+      prepare(s) +
       btn('End voyage', leave, 'flee') +
       '</section>'
   }
@@ -785,13 +934,23 @@ export function voyageView(ui) {
       battleArt(
         s,
         r,
-        hand.goal
-          ? '<div class="break-goal ' +
+        hand.hunt
+          ? '<div class="break-goal hunt-goal ' +
+              (b.found || hand.hunt.met ? 'met' : '') +
+              '">' +
+              (b.found
+                ? '✓ Relic on victory'
+                : hand.hunt.met
+                  ? '✓ ' + hand.hunt.label + ' • Act now'
+                  : 'Hunt • ' + hand.hunt.label) +
+              '</div>'
+          : hand.goal
+            ? '<div class="break-goal ' +
               (hand.goal.met ? 'met' : '') +
               '">' +
               (hand.goal.met ? 'Break! +1.00 • Block +50%' : 'Break • ' + hand.goal.label) +
               '</div>'
-          : '',
+            : '',
       ) +
       '<div class="intent">' +
       e.name +
@@ -808,12 +967,18 @@ export function voyageView(ui) {
       '<div class="log">' +
       b.log +
       '</div>' +
-      '<div class="dice-mat"><div class="hand-line"><strong>' +
-      hand.name +
-      '</strong><b>×' +
-      (hand.power / 100).toFixed(2) +
-      '</b></div>' +
-      note(handInfo) +
+      '<div class="dice-mat">' +
+      label(
+        '<span class="hand-line"><strong>' +
+          hand.name +
+          '</strong><b>×' +
+          (hand.power / 100).toFixed(2) +
+          ' ›</b></span>' +
+          note(handInfo),
+        () => breakdown(hand, kit, b),
+        'show-hand',
+        'Hand breakdown',
+      ) +
       '<div class="hand" style="--count:' +
       b.dice.length +
       '">' +
@@ -822,6 +987,19 @@ export function voyageView(ui) {
       '<div class="die-tools">' +
       label('Reroll ×' + b.rerolls, b.rerolls ? () => mutate('reroll') : null, 'reroll', 'Reroll') +
       tools +
+      (b.undo?.length
+        ? label(
+            'Undo',
+            () => {
+              if (undoEdit(s)) {
+                save()
+                battle('change')
+              }
+            },
+            'undo',
+            'Undo edit',
+          )
+        : '') +
       '</div>' +
       note(
         kit.edits.length

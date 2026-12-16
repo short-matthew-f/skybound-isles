@@ -615,3 +615,111 @@ export function landscape(r) {
   scenery[r] = c.toDataURL()
   return scenery[r]
 }
+
+// Relics use the same 13-pixel grid as the other pack pieces.
+Object.assign(icons, {
+  dial: '.....xxx...../...xxgygxx.../..xgggygggx../.xgwwxrwwogx./.xgwxrwwwsgx./xgywrxrwwsygx/xgywwrgwwsygx/xgowwxdbwso gx/.xgswdbssogx./.xgossdsoogx./..xgggogggx../...xxgogxx.../.....xxx.....'.replaceAll(
+    ' ',
+    '',
+  ),
+  conch:
+    '......xxxxx../....xxwwcccx./...xwccbbbcx./..xwcbxwwwbcx/.xwcbxwcbbbcx/.xwcbxwcxcbdx/.xwcbdxbxxdx./xwcbbddxxdx../xwwccbbxxx.../xwbwwxx....../.xwbx......../..xx.........',
+  pin: 'x...........x/xpx.......xpx/xppxx.g.xxppx/xpwmxxyxxmwpx/xmpwmxgxm wpmx/.xmmmxgxm mmx./..xppxgxppx../.xpmxxyxxmpx./.xmwx.g.xwmx./..xx..s..xx../......s....../......v......'.replaceAll(
+    ' ',
+    '',
+  ),
+  seal: '...xxxxxxx.../..xrrrfrrax../.xrfggrrraax./xrfggyggrraax/xrfgywyggrrax/xrgggygggraax/xarrggggrraax/.xarrrrraaax./..xxaaaaaxx../..xsgxxxgsx../.xgsx...xsgx./.xgx.....xgx./.xx.......xx.',
+  drum: '...xxxxxxx.../.xxwyyyyywxx./xgyywwwwyyggx/xgggyyyyygogx/xorxgggggxrox/xgrrrxxxrrrgx/xowrwrwrwrwox/xgrwrwrwrwrgx/xoyrrryrrryox/.xgggggggggx./..xooooooox../...xxxxxxx...',
+  brass:
+    '..xxxxx....../.xggyggx...../xgywwyygx..../xgox.xxgx..../xggxxxggx..../.xogggogx..../..xxxxxggx.../......xgggx../.......xgggx./.......xgoggx/.......xxgggx/.........xgox/..........xx.',
+  spool:
+    '.....xxx...../....xcycx..../...xcgygcx.../..xcyyywgcx../.xcccywwwccx./..xbbgywbbx../...xbbgbbx.../....xbgbx..../.....xgx..g../......g..gg../.....g.gg..../....gg......./..gg.........',
+  prism:
+    '......x....../.....xyx...../....xwgcx..../...xwwgcbx.../..xwwygccbx../.xsssgbccbbx./xpppygggypppx/.xmppycypmmx./..xmmpgpmmx../...xvmgmvx.../....xvgvx..../.....xyx...../......x......',
+})
+const charts = []
+export function chart(r, relic) {
+  if (charts[r]) return charts[r]
+  const c = canvas(180, 78),
+    g = c.getContext('2d')
+  const [sky, mist, sun, far, near, sea, foam, turf, soil, rock] = skies[r]
+  const rect = (...args) => paint(g, ...args)
+  const shade = g.createLinearGradient(0, 0, 0, 78)
+  shade.addColorStop(0, near)
+  shade.addColorStop(1, sea)
+  rect(0, 0, 180, 78, shade)
+  for (let i = 0; i < 128; i++) {
+    const x = (i * 137 + 19 * r) % 181,
+      y = (i * i * 41 + 11 * i + 7 * r) % 79
+    rect(x, y, 2 + (i % 6), 1, i % 4 ? '#ffffff30' : '#14204333')
+    if (i % 13 === 2) rect(x + 3, y - 1, 4, 1, foam)
+  }
+  function island(x, y, w, h) {
+    for (let dy = -h; dy <= h; dy++) {
+      const n = Math.floor(w * Math.sqrt(1 - (dy / h) ** 2))
+      rect(x - n - 5, y + dy + 2, 2 * n + 10, 3, foam)
+    }
+    for (let dy = -h; dy <= h; dy++) {
+      const n = Math.floor(w * Math.sqrt(1 - (dy / h) ** 2))
+      rect(x - n - 2, y + dy, 2 * n + 4, 5, rock)
+      rect(x - n - 1, y + dy, 2 * n + 2, 4, soil)
+      rect(x - n, y + dy, 2 * n + 1, 2, turf)
+      if (n > 10 && dy % 2 === 0) {
+        const px = x - n + (((dy + h) * 13) % (n * 2 - 2))
+        rect(px, y + dy, 2, 1, cream)
+        rect(x - n + 3, y + dy, 3, 1, soil)
+      }
+    }
+  }
+  for (const sign of [1, -1]) {
+    const color = sign === 1 ? gold : '#84ffcb'
+    for (let i = 1; i <= 9; i++) {
+      const x = 89 + sign * 4 * i,
+        y = 57 - Math.round(28 * Math.sin(i / 6))
+      rect(x - 1, y, 4, 4, ink)
+      rect(x, y, 2, 3, color)
+    }
+  }
+  island(32, 26, 26, 8)
+  island(148, 26, 26, 8)
+  island(7, 75, 19, 8)
+  island(174, 77, 28, 10)
+  const leaves = { l: turf, t: soil, y: mist, d: rock }
+  for (const [x, y] of [
+    [1, 58],
+    [12, 62],
+    [151, 63],
+    [166, 57],
+    [9, 12],
+    [39, 8],
+    [49, 14],
+    [119, 11],
+    [159, 14],
+  ])
+    stamp(g, tree, x, y, leaves)
+  stamp(g, house, 20, 10)
+  // A ruined arch shelters the item that the hero describes.
+  for (const x of [132, 154]) {
+    rect(x, 11, 7, 18, ink)
+    rect(x + 1, 12, 5, 15, cream)
+    rect(x + 4, 13, 2, 14, '#8495ba')
+    rect(x - 1, 10, 9, 4, ink)
+    rect(x, 11, 7, 2, sun)
+  }
+  rect(130, 6, 33, 5, ink)
+  rect(131, 7, 31, 3, cream)
+  stamp(g, icons[relic], 140, 12)
+  stamp(g, icons.star, 134, 0)
+  stamp(g, icons.star, 148, 0)
+  for (let i = 0; i < 5; i++) {
+    const x = i * 23 + 31,
+      y = (i % 2) * 7 + 46
+    stamp(g, '..ww../.wsww./wwwwww/ssssss', x, y)
+  }
+  stamp(g, r >= 5 ? ship : boat, 83, 52)
+  rect(83, 65, 15, 1, cream)
+  rect(79, 67, 6, 1, foam)
+  rect(93, 68, 7, 1, foam)
+  charts[r] = c.toDataURL()
+  return charts[r]
+}

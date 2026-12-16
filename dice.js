@@ -1,8 +1,17 @@
+import { relics, relicById, onHunt, huntGoal } from './relics.js'
 import { story } from './story.js'
 
 // Each source contributes a rule to the same hand. The descriptions displayed in
 // the tree, backpack, crew screen and battle come from this table.
 export const rules = {
+  spin: ['Spin', 'Add 2. Wrap from 6 to 1.'],
+  ebb: ['Ebb', 'Subtract 2. Wrap from 1 to 6.'],
+  left: ['Trace', 'Copy the die to the left. Wrap at the start.'],
+  cinders: ['Kindle', 'A 1 and a 6 together add 45% damage.'],
+  shower: ['Downpour', '3 consecutive faces block 24% damage.'],
+  gears: ['Interlock', 'Two pairs restore 2 FP and add 40% damage.'],
+  glide: ['Glide', 'All different faces block 20% damage.'],
+  moon: ['Moonrise', 'Exactly 21 pips add 100% damage and heal 10% life.'],
   flip: ['Flip', 'Flip a die to its opposite face.'],
   lift: ['Lift', 'Add 1 to a die.'],
   lower: ['Trim', 'Subtract 1 from a die.'],
@@ -39,6 +48,7 @@ export const rules = {
   three: ['Trident', 'Triples add 75% damage.'],
 }
 export const gearRules = {
+  ...Object.fromEntries(relics.map((r) => [r.id, r.rule])),
   blade: 'flip',
   rod: 'double',
   bow: 'mirror',
@@ -148,6 +158,9 @@ export function equip(s, id, slot) {
   return true
 }
 export const techniques = {
+  spin: (n) => 1 + ((n + 1) % 6),
+  ebb: (n) => 1 + ((n + 3) % 6),
+  left: (_, d, i) => d[(i + d.length - 1) % d.length],
   bloom: (n) => 2,
   flip: (n) => 7 - n,
   lift: (n) => Math.min(6, n + 1),
@@ -172,6 +185,7 @@ export function diceKit(s, t) {
   for (const it of s.items)
     if (it.x >= 0) {
       add(gearRules[it.id], it.id)
+      if (t.links[it.id] && relicById[it.id]) add(relicById[it.id].linked, relicById[it.id].name + ' link')
       stars += it.tier || 0
     }
   for (const track of t.paths) add(pathRules[track], track)
@@ -208,6 +222,7 @@ export function rollHand(s, t, rand = Math.random) {
   b.rerolls = kit.rolls
   b.edits = kit.changes
   b.critRoll = rand()
+  b.undo = []
 }
 export function resultFace(b, key) {
   const i = b.selected
@@ -220,16 +235,27 @@ export function changeDie(s, t, key, rand = Math.random) {
     i = b.selected
   if (key === 'reroll') {
     if (!b.rerolls) return false
+    b.undo = []
     b.rerolls--
     b.dice[i] = Math.max(roll(rand), kit.effects.weight ? 3 : 1)
   } else {
     if (!b.edits || !kit.edits.includes(key)) return false
     const n = resultFace(b, key)
     if (n === b.dice[i]) return false
+    b.undo ??= []
+    b.undo.push({ dice: [...b.dice], selected: i })
     b.edits--
     b.dice[i] = n
     if (key === 'split') b.dice.push(3)
   }
+  return true
+}
+// Undo only deterministic edits since the last roll. No scouting future rolls.
+export function undoEdit(s) {
+  const b = s.battle
+  if (!s.hp || !b?.hp || !b.undo?.length) return false
+  Object.assign(b, b.undo.pop())
+  b.edits++
   return true
 }
 export function pattern(d) {
@@ -262,45 +288,67 @@ export function score(s, t) {
     b = s.battle,
     hand = pattern(b.dice)
   const { sum, bonus, counts: c, top, run, pairs } = hand
-  // Effects can stack across crew, voyage powers and gear. Named hands pay once.
-  const e = (k) => kit.effects[k] || 0
   const odd = c[1] + c[3] + c[5],
     even = c[2] + c[4] + c[6]
-  const power =
-    38 +
-    sum * 5 +
-    bonus +
-    kit.stars * 3 +
-    kit.links * 5 +
-    e('six') * c[6] * 15 +
-    e('fang') * c[5] * 18 +
-    e('odd') * odd * 9 +
-    e('low') * (c[1] + c[2]) * 14 +
-    (pairs ? e('pair') * 25 : e('full') * 30) +
-    (run >= 3 ? e('run') * 45 : 0) +
-    (top >= 3 ? e('three') * 75 : 0) +
-    (sum >= 16 ? e('high') * 35 : 0) +
-    e('thrift') * b.rerolls * 8 +
-    e('chase') * (kit.rolls - b.rerolls) * 9
-  const block = Math.min(
-    75,
-    e('guard') * c[1] * 16 +
-      e('even') * even * 5 +
-      e('fours') * c[4] * 10 +
-      (pairs ? e('ward') * 18 : 0) +
-      (top >= 3 ? e('last') * 35 : 0),
-  )
-  const heal = e('bloom') * c[2] * 3 + (pairs ? e('drain') * 5 : 0)
-  const focus = e('focus') * c[3] + (run >= 3 ? e('flow') * 2 : 0)
   const goal = weakness(s, hand)
-  return {
-    ...hand,
-    goal,
-    power: power + (goal?.met ? 100 : 0),
-    block: goal?.met ? Math.min(90, block + 50) : block,
-    heal,
-    focus,
+  let hunt = null
+  if (onHunt(s.voyage)) {
+    const [label, test] = huntGoal(s.voyage)
+    hunt = { label, met: !!test({ ...hand, odd, even }) }
   }
+
+  // Use one ledger for the combat resolver and the tappable breakdown.
+  // Damage is measured in hundredths of the hand multiplier.
+  const lines = []
+  const total = { power: 0, block: 0, heal: 0, focus: 0 }
+  function record(stat, label, amount, sources = []) {
+    if (!amount) return
+    total[stat] += amount
+    lines.push({ stat, label, amount, sources })
+  }
+  function effect(key, value, stat = 'power') {
+    if (!value || !kit.effects[key]) return
+    const sources = kit.sources.filter(([k]) => k === key).map(([, source]) => source)
+    record(stat, rules[key][0], value * sources.length, sources)
+  }
+  record('power', 'Base roll', 38)
+  record('power', sum + ' pips', sum * 5)
+  record('power', hand.name, bonus)
+  record('power', 'Fusion', kit.stars * 3)
+  record('power', 'Gear links', kit.links * 5, Object.keys(t.links))
+  effect('six', c[6] * 15)
+  effect('fang', c[5] * 18)
+  effect('odd', odd * 9)
+  effect('low', (c[1] + c[2]) * 14)
+  effect('pair', pairs && 25)
+  effect('full', !pairs && 30)
+  effect('run', run >= 3 && 45)
+  effect('three', top >= 3 && 75)
+  effect('high', sum >= 16 && 35)
+  effect('thrift', b.rerolls * 8)
+  effect('chase', (kit.rolls - b.rerolls) * 9)
+  effect('cinders', c[1] && c[6] && 45)
+  const interlock = pairs >= 2 || top >= 4
+  effect('gears', interlock && 40)
+  effect('moon', sum === 21 && 100)
+  if (goal?.met) record('power', 'Boss break', 100)
+  effect('guard', c[1] * 16, 'block')
+  effect('even', even * 5, 'block')
+  effect('fours', c[4] * 10, 'block')
+  effect('ward', pairs && 18, 'block')
+  effect('last', top >= 3 && 35, 'block')
+  effect('shower', run >= 3 && 24, 'block')
+  effect('glide', !pairs && 20, 'block')
+  if (goal?.met) record('block', 'Boss break', 50)
+  const cap = goal?.met ? 90 : 75
+  if (total.block > cap) record('block', 'Block limit', cap - total.block)
+  effect('bloom', c[2] * 3, 'heal')
+  effect('drain', pairs && 5, 'heal')
+  effect('moon', sum === 21 && 10, 'heal')
+  effect('focus', c[3], 'focus')
+  effect('flow', run >= 3 && 2, 'focus')
+  effect('gears', interlock && 2, 'focus')
+  return { ...hand, ...total, lines, goal, hunt }
 }
 
 // A guardian changes its weakness at half life. Check the pre-action HP so

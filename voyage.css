@@ -708,3 +708,193 @@
     padding: 2px 5px;
   }
 }
+
+/* The chart and helm share the usable height of the installed game. */
+.crossroads {
+  justify-content: space-between;
+  gap: clamp(6px, 1.5cqh, 15px);
+  text-align: center;
+}
+.crossroads > :not(.sea-chart) {
+  flex-shrink: 0;
+}
+.chart-title small {
+  margin-top: 5px;
+  color: var(--gold);
+}
+.sea-chart {
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  box-shadow: 0 2px #426395;
+  flex: 1;
+  min-height: 90px;
+  max-height: 235px;
+  overflow: hidden;
+}
+.sea-chart img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.clue,
+.route-footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+}
+.clue img {
+  width: 40px;
+}
+.clue {
+  color: #ccecff;
+  font-size: 21px;
+  padding: 0 6px;
+}
+.route-options {
+  display: grid;
+  gap: 10px;
+}
+.route-options button {
+  gap: 10px;
+  padding: 12px 10px;
+  line-height: 1.15;
+  font-size: 19px;
+}
+.route-options button img {
+  width: 36px;
+}
+.route-options button > span:first-of-type {
+  flex: 1;
+}
+.route-options button > span:last-of-type {
+  font-size: 26px;
+}
+.route-options small {
+  margin-top: 4px;
+  color: #edfaff;
+}
+.safe-port {
+  background: #125858;
+  box-shadow:
+    inset 0 0 0 2px #51c8b4,
+    inset 0 -5px #0b383e;
+}
+.safe-port b {
+  color: #8df5ca;
+}
+.hunt-route {
+  background: #48306a;
+  box-shadow:
+    inset 0 0 0 2px #b984f9,
+    inset 0 -5px #33224e;
+}
+.hunt-route small:last-child {
+  color: #ffe190;
+}
+.inspect {
+  font-size: 16px;
+}
+.route-footer {
+  justify-content: space-between;
+  padding: 0 2px;
+}
+.route-footer .sprite {
+  width: 23px;
+  margin-right: 5px;
+}
+.route-footer .flee {
+  width: auto;
+  padding: 4px 16px;
+  font-size: 16px;
+}
+button.show-hand {
+  flex-direction: column;
+  padding: 0;
+  min-height: 42px;
+  gap: 3px;
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  text-shadow: none;
+}
+.show-hand .hand-line {
+  width: 100%;
+}
+.die-tools button.undo {
+  width: 19%;
+  flex-shrink: 0;
+  background: #493664;
+  box-shadow:
+    inset 0 0 0 2px #9e80c7,
+    inset 0 -4px #322148;
+}
+.die-tools:has(.undo) button {
+  font-size: 15px;
+  gap: 0;
+}
+.hand-report .bonus-group {
+  background: #0e1e3c;
+  padding: 6px 10px;
+  border-radius: 5px;
+}
+.hand-report .line {
+  margin: 6px 0;
+}
+.hand-report .line b {
+  white-space: nowrap;
+  color: #80f8db;
+}
+.mini-hand {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+}
+.mini-hand .face {
+  position: static;
+  background: #fff9db;
+  color: var(--ink);
+  width: 38px;
+  height: 38px;
+  border-radius: 6px;
+  padding: 6px;
+}
+@container playfield (max-height:685px) {
+  .crossroads {
+    gap: 6px;
+  }
+  .clue {
+    font-size: 18px;
+    gap: 7px;
+  }
+  .route-options {
+    gap: 5px;
+  }
+  .route-options button {
+    font-size: 16px;
+    padding: 8px 6px;
+    gap: 5px;
+  }
+  .route-options button img {
+    width: 28px;
+  }
+  .route-options small {
+    font-size: 16px;
+    margin-top: 1px;
+  }
+  .dice-mat button.show-hand {
+    min-height: 36px;
+    gap: 1px;
+  }
+}
+@container playfield (max-width:355px) {
+  .die-tools:has(.undo) button {
+    font-size: 13px;
+  }
+  .die-tools:has(.undo) .reroll {
+    width: 115%;
+  }
+  .route-options button img {
+    width: 22px;
+  }
+}

@@ -1,5 +1,6 @@
+import { relics, onHunt, huntYield } from './relics.js'
 import { boons, diceKit, recruit, techniques } from './dice.js'
-import { migrate, encounter, stats, classes, give, gain } from './engine.js'
+import { migrate, encounter, stats, classes, give, gain, gear } from './engine.js'
 
 export const drops = [
   ['blade', 'shield', 'ring'],
@@ -66,6 +67,16 @@ export function draft(s, key, rand = Math.random) {
   if (s.battle || !v?.choices?.includes(key)) return false
   v.boons.push(key)
   delete v.choices
+  if (v.stage === 2 || v.stage === 4) v.fork = true
+  else nextFight(s, rand)
+  return true
+}
+export function takeRoute(s, key, rand = Math.random) {
+  const v = s.voyage
+  if (!v?.fork || s.battle || !['port', 'hunt'].includes(key) || ![2, 4].includes(v.stage)) return false
+  delete v.fork
+  v.route = key
+  if (key === 'port') s.hp = stats(s).hp
   nextFight(s, rand)
   return true
 }
@@ -81,20 +92,33 @@ export function finishStage(s, rand = Math.random) {
   const xp = Math.round((130 + r * 98) * (first ? 1 : 0.46) * (boss ? 1.45 : 0.78) * bonus(h))
   const gold = Math.round((12 + r * 4) * (boss ? 3 : 1) * bonus(h) * (1 + (t.fortune || 0) / 100))
   const stolen = elite && !!t.steal
-  const gems = (elite ? 1 : 0) + (boss ? 2 + h : 0) + (stolen ? 2 : 0) + Number(rand() < (t.finds || 0) / 100)
+  const rest = v.route === 'port'
+  let gems =
+    (rest && v.stage === 2 ? 2 : 0) +
+    (elite ? 1 : 0) +
+    (boss ? 2 + h : 0) +
+    (stolen ? 2 : 0) +
+    Number(rand() < (t.finds || 0) / 100)
   const tonic = Number(elite) + Number(stolen)
   s.gold += gold
   v.gold += gold
   s.gems += gems
-  v.gems += gems
   s.pots += tonic
   v.xp += xp
   s.wins++
   const ding = gain(s, xp)
   const extra = []
-  const drop = (id) => {
-    extra.push(give(s, id))
-    v.loot.push(id)
+  const drop = (id, count = 1) => {
+    const before = s.gems
+    let result
+    for (let i = 0; i < count; i++) {
+      result = give(s, id)
+      v.loot.push(id)
+    }
+    const converted = s.gems - before
+    gems += converted
+    if (count === 1 && !converted) extra.push(result)
+    else extra.push(gear[id][0] + ' ×' + count + (converted ? ' • ' + converted + ' to gems' : ''))
   }
   const join = (id) => {
     const msg = recruit(s, id)
@@ -106,14 +130,23 @@ export function finishStage(s, rand = Math.random) {
   if (!v.stage && petFor(r) !== null) join(petFor(r))
   if (v.stage === 1 || v.stage === 3) drop(classes[s.c][4])
   if (v.stage === 2 || v.stage === 4) drop(drops[r][Math.floor(rand() * 3)])
+  if (rest && v.stage === 4) drop(target)
+  const relic = onHunt(v) && b.found ? relics[r].id : null
+  if (onHunt(v)) {
+    if (relic) drop(relic, huntYield(v))
+    else
+      extra.push('Relic missed • ' + (v.stage === 2 ? 'Try again at the next fork' : 'Try again next voyage'))
+  }
+  delete v.route
   if (boss) {
     join(r)
-    for (let i = 0; i < haul(h); i++) drop(target)
+    drop(target, haul(h))
     const record = s.records[r]
     record.wins++
     record.best = Math.max(h, record.best)
   }
-  v.report = { xp, gold, gems, tonic, ding, extra, enemy: b.name, damage: b.dealt, first }
+  v.gems += gems
+  v.report = { relic, xp, gold, gems, tonic, ding, extra, enemy: b.name, damage: b.dealt, first }
   v.stage++
   const restoration = 0.16 + (t.after || 0) / 100 + (v.boons.includes('rescue') ? 0.12 : 0)
   s.hp = Math.min(t.hp, s.hp + Math.ceil(t.hp * restoration))

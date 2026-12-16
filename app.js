@@ -25,7 +25,7 @@ import {
   upgrade,
   classes,
   gear,
-  goods,
+  storyGoods,
   labels,
   bagSizes,
   costs,
@@ -575,7 +575,7 @@ function interact(o) {
     if (k === 'secret') {
       s.gems += 2
       loot += ' • 2 gems'
-      loot += ' • ' + give(s, goods[(s.r + s.f * 3) % goods.length])
+      loot += ' • ' + give(s, storyGoods[(s.r + s.f * 3) % storyGoods.length])
     } else if (id) {
       s.gems++
       loot += ' • 1 gem'
@@ -891,12 +891,12 @@ function shop() {
       btn('Tonic • 8g', s.gold >= 8 ? () => buy(8, () => s.pots++) : null) +
       btn('Gem • 25g', s.gold >= 25 ? () => buy(25, () => s.gems++) : null) +
       tag('Local gear') +
-      goods
+      storyGoods
         .slice(0, 8 + (s.sailing && unlocked(s, s.world) ? s.world : s.r))
         .filter((id) => !s.items.find((it) => it.id === id))
         .map((id) => {
           let [label, , , , desc, img] = gear[id],
-            p = 35 + goods.indexOf(id) * 9
+            p = 35 + storyGoods.indexOf(id) * 9
           return btn(
             icon(img) + '<span>' + label + ' • ' + p + 'g<small>' + desc + '</small></span>',
             s.gold >= p ? () => buy(p, () => give(s, id)) : null,
@@ -910,7 +910,15 @@ function shop() {
 let selected = 0,
   rotation = 0
 function pack() {
-  select(0)
+  const found = s.voyage?.report?.relic
+  select(
+    found
+      ? Math.max(
+          0,
+          s.items.findIndex((it) => it.id === found),
+        )
+      : 0,
+  )
 }
 function select(i) {
   selected = i
