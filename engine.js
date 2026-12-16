@@ -1,5 +1,6 @@
+import { chapters, fulfilled } from './quests.js'
 import { relics, relicById, onHunt } from './relics.js'
-import { activeCrew, rollHand, score, recruit, rules } from './dice.js'
+import { activeCrew, gearRules, diceKit, rollHand, score, recruit, rules } from './dice.js'
 import { applySkills } from './skills.js'
 export { branches, nodes, bonds } from './skills.js'
 import { region, zone, mark } from './world.js'
@@ -112,6 +113,7 @@ export function give(s, id) {
 export function newGame(c) {
   let s = {
     version: 2,
+    lessons: {},
     c,
     r: 0,
     f: 0,
@@ -265,6 +267,30 @@ export function encounter(s, kind = 'wild', id = 0, random = Math.random) {
   }
   rollHand(s, stats(s), random)
 }
+export function firstRoll(s, showTips) {
+  const b = s.battle,
+    r = s.voyage?.r ?? s.r
+  if (!b || !s.lessons || s.lessons.deal) return
+  // Teach the hero's actual starting technique, without requiring any move.
+  // Skip the arranged deal if the player has already changed their build.
+  if (
+    r === 0 &&
+    !b.turn &&
+    showTips &&
+    b.dice.length === 3 &&
+    diceKit(s, stats(s)).edits[0] === gearRules[classes[s.c][4]]
+  ) {
+    b.dice = [
+      [1, 6, 4],
+      [3, 6, 1],
+      [2, 6, 1],
+      [5, 2, 4],
+    ][s.c]
+    b.selected = 0
+    b.lesson = 'pick'
+  }
+  s.lessons.deal = true
+}
 export function intent(s) {
   const v = s.voyage,
     r = v?.r ?? s.r
@@ -386,6 +412,8 @@ export function turn(s, k, rand = Math.random) {
     stun = false,
     charge = 0
   if (hand.hunt?.met) b.found = true
+  // Preview uses a shallow battle copy. Defer persistent credit until victory.
+  if (s.voyage && !fulfilled(s, r) && chapters[r].test(hand)) b.favor = true
   const focused = b.fp === t.fp
   b.fp -= a[2]
   if (k === 'attack') {

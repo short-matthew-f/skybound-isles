@@ -396,6 +396,42 @@ Object.assign(icons, {
     '.xx.......xx./.xox.....xox./.xyoxxxxoxyx./.xgoogoogogx./.xogggggggox./.xogxgggxgox./.xwgxgggxgwx./..xwwgxwwwx.x/...xwwwwwxxgx/...xowwwoxygx/..xgoxxogxox./..xggxxggxx../...xx..xx....',
   die: '..xxxxxxxxx../.xwwwwwwwwwx./xwwwwwwwwwwsx/xwwxxwwwxxwsx/xwwxxwwwxxwsx/xwwwwwwwwwwsx/xwwwwxxwwwwsx/xwwwwxxwwwwsx/xwwxxwwwxxwsx/xwwxxwwwxxwsx/xwwwwwwwwwwsx/.xsssssssssx./..xxxxxxxxx..',
 })
+// Island hosts share an overworld-sized silhouette. Separate headpieces
+// keep the speakers recognizable on small screens.
+const hosts = [
+  ['...xxxx..xx../..xwsswxxwsx./.xwwwwsswsx../.xsswwwwwsx../.xwwsxxwwsx../.xssffffssx..', 's', 'd', 'r'],
+  ['.........xx../...xxxx.xwx../.xxddddxwx.../xdddgggdddx../xxxxxxxxxxxx./.xnnffffnnx..', 'n', 'd', 'g'],
+  ['.xx.......xx./..xp..x..px../...xpppppx.../..xwwvvvwwx../.xwwvwwwvwwx./.xvvffffvvx..', 'v', 'm', 'p'],
+  ['...xxxxx...../..xnnnnnxx.../.xgxxggxxgx../.xyccyyccyx../.xgxxggxxgx../.xnrffffrnx..', 'n', 'a', 'o'],
+  ['.....xx....../....xggx...../..xxgyygxx.../.xttccgcttx../.xcttttttcx../.xttffffttx..', 't', 't', 'g'],
+  ['....xxxxx..../..xxnnnnnx.../.xnxxnnnxxn../.xgswgggswgx./.xgggnnngggx./.xnhffffhnx..', 'n', 'b', 'g'],
+  ['....xxxxx..../...xwwwwwx.../..xwwgggwwx../.xwggyyyggwx./.xwwssssswwx./.xwwffffwwx..', 'w', 's', 'b'],
+  ['.x....x....x./.xg..xgx..gx./.xyggyyyggyx./..xwwwwwwwx../.xwwswwswwx../.xssffffssx..', 's', 'p', 'g'],
+]
+export function host(r) {
+  const key = 'host' + r
+  if (!cache[key]) {
+    const c = canvas(13, 16),
+      g = c.getContext('2d')
+    const [hat, hair, coat, trim] = hosts[r]
+    stamp(
+      g,
+      '..xhxfffxhx../..xhfffffhx../..xxwfffwxx../..xttwwwttx../.xtcctwtcctx./.xfcctgtccfx./..xcctttccx../..xttxxxttx../..xnnx.xnnx../..xxxx.xxxx..',
+      0,
+      6,
+      { h: palette[hair], c: palette[coat], t: palette[trim] },
+    )
+    if (r === 0) stamp(g, '.xsggxfxggsx./..xywyxywyx..', 0, 5)
+    if (r === 2) {
+      stamp(g, 'xp.........px/xwp.......pwx/.xww.....wwx.', 0, 8)
+    }
+    if (r === 3) stamp(g, '..xnnfffnnx../..xnonononx../...xnnnnnx...', 0, 8)
+    stamp(g, hat, 0, 0)
+    cache[key] = c.toDataURL()
+  }
+  return icon(key)
+}
+
 export function portrait(id) {
   if (id >= 8) return icon(['mochi', 'kiko', 'sprig', 'flick'][id - 8])
   const key = 'crew' + id

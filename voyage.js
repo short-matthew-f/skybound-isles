@@ -1,3 +1,4 @@
+import { resolveQuest } from './quests.js'
 import { relics, onHunt, huntYield } from './relics.js'
 import { boons, diceKit, recruit, techniques } from './dice.js'
 import { migrate, encounter, stats, classes, give, gain, gear } from './engine.js'
@@ -38,6 +39,7 @@ export function beginVoyage(s, r, h, target, rand = Math.random) {
     !drops[r].includes(target)
   )
     return false
+  s.records[r].briefed = true
   s.world = r
   s.heat = h
   s.sailing = true
@@ -93,7 +95,9 @@ export function finishStage(s, rand = Math.random) {
   const gold = Math.round((12 + r * 4) * (boss ? 3 : 1) * bonus(h) * (1 + (t.fortune || 0) / 100))
   const stolen = elite && !!t.steal
   const rest = v.route === 'port'
+  const gift = resolveQuest(s)
   let gems =
+    gift +
     (rest && v.stage === 2 ? 2 : 0) +
     (elite ? 1 : 0) +
     (boss ? 2 + h : 0) +
@@ -146,7 +150,20 @@ export function finishStage(s, rand = Math.random) {
     record.best = Math.max(h, record.best)
   }
   v.gems += gems
-  v.report = { relic, xp, gold, gems, tonic, ding, extra, enemy: b.name, damage: b.dealt, first }
+  v.report = {
+    relic,
+    favor: !!b.favor,
+    gift,
+    xp,
+    gold,
+    gems,
+    tonic,
+    ding,
+    extra,
+    enemy: b.name,
+    damage: b.dealt,
+    first,
+  }
   v.stage++
   const restoration = 0.16 + (t.after || 0) / 100 + (v.boons.includes('rescue') ? 0.12 : 0)
   s.hp = Math.min(t.hp, s.hp + Math.ceil(t.hp * restoration))

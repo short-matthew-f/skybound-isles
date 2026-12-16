@@ -274,7 +274,7 @@ function sector(s, i, focus, btn, choose) {
     '</div>'
   )
 }
-export function showTree(s, { btn, primary, panel, close, ding, save, trial = false }) {
+export function showTree(s, { btn, primary, panel, close, ding, save, tips = true, trial = false }) {
   const q = (sel) => document.querySelector('.skill-panel ' + sel)
   let i = null,
     focus = null
@@ -308,7 +308,11 @@ export function showTree(s, { btn, primary, panel, close, ding, save, trial = fa
         '</b></div>' +
         '<div class="star-scroll">' +
         overview(s, btn, open) +
-        '<div class="section-key">Select a section to explore its paths.</div>' +
+        '<div class="section-key">' +
+        (tips && !trial && !s.perks.length
+          ? 'Tap a section. Learn its first skill, then branch out to gain dice powers. You can refund points here.'
+          : 'Select a section to explore its paths.') +
+        '</div>' +
         '<div class="sky-sections">' +
         branches
           .map((name, j) => {

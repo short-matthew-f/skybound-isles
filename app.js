@@ -18,6 +18,7 @@ import {
   sequence,
 } from './world.js'
 import {
+  firstRoll,
   migrate,
   gearPower,
   tiers,
@@ -48,8 +49,22 @@ const $ = (q) => document.querySelector(q),
   game = $('#game'),
   modal = $('#modal'),
   notice = $('#notice')
-const slot = 'skybound.act1',
-  prefs = 'skybound.prefs'
+// This release starts a fresh campaign once per storage area. Old tabs can
+// still save on pagehide, so they must never write to the new hero's slot.
+// Keep these keys stable across service worker releases.
+const slot = 'skybound.dawn.hero',
+  prefs = 'skybound.dawn.prefs',
+  reset = 'skybound.dawn.initialized'
+try {
+  if (!localStorage.getItem(reset)) {
+    localStorage.removeItem('skybound.act1')
+    localStorage.removeItem('skybound.prefs')
+    localStorage.setItem(reset, '1')
+  }
+} catch {}
+try {
+  sessionStorage.removeItem('skyResume')
+} catch {}
 function load(k) {
   try {
     return JSON.parse(localStorage.getItem(k))
@@ -234,6 +249,15 @@ function voyages() {
   }
   resume()
 }
+function modeButtons() {
+  return (
+    primary(icon('die') + 'Dice Voyages', () => choose(true)) +
+    btn(icon('map') + 'Explore on foot', () => choose(false))
+  )
+}
+function noteMode() {
+  return '<p>Choose how to begin. You can switch modes in town or at port. Starting a new hero will replace your current save after confirmation.</p>'
+}
 function home() {
   save()
   playing = false
@@ -250,12 +274,23 @@ function home() {
     '<div class="brand">' +
     logo() +
     '</div><div class="menu">' +
-    (s?.sailing || s?.battle
-      ? primary(icon('play') + 'Continue', resume)
-      : primary(icon('die') + 'Dice Voyages', voyages) + (s ? btn(icon('map') + 'Continue', resume) : '')) +
-    btn(icon('star') + 'New Game', () => choose(false)) +
+    (s
+      ? primary(icon('play') + 'Continue', resume) +
+        (!s.sailing && !s.battle ? btn(icon('die') + 'Dice Voyages', voyages) : '') +
+        btn(icon('star') + 'New Game', () => panel('Start over?', noteMode() + modeButtons()))
+      : modeButtons()) +
     btn(icon('book') + 'How to Play', () => help()) +
     '</div>'
+}
+function tips() {
+  return cfg.tips !== false
+}
+function toggleTips() {
+  cfg.tips = !tips()
+  storePrefs()
+}
+function whereabouts() {
+  return s.sailing ? story[s.world].town + (s.voyage ? ' • Voyage' : ' • Port') : loc()
 }
 function settings() {
   const option = (k, l) =>
@@ -275,32 +310,93 @@ function settings() {
     option('sound', 'Sound') +
       option('music', 'Music') +
       option('fast', 'Fast walking') +
+      btn(
+        'Play tips <b>' + (tips() ? 'On' : 'Off') + '</b>',
+        () => {
+          toggleTips()
+          settings()
+        },
+        'option',
+      ) +
       btn('How to Play', () => help(settings)) +
       btn('Try the skill planner', () => tree(true)) +
       (playing ? btn('Save & return to title', home) : '') +
       '<p>Autosaves on this device. On iPhone, open in Safari and use Share → Add to Home Screen. Start your adventure from the installed app to keep one save.</p>' +
       (s
-        ? tag(classes[s.c][0] + ' • Lv ' + s.lv + ' • ' + loc() + ' • ' + Math.floor(s.seconds / 60) + ' min')
+        ? tag(
+            classes[s.c][0] +
+              ' • Lv ' +
+              s.lv +
+              ' • ' +
+              whereabouts() +
+              ' • ' +
+              Math.floor(s.seconds / 60) +
+              ' min',
+          )
         : ''),
   )
 }
 function help(back = close) {
+  const topics = [
+    [
+      'die',
+      'Your first roll',
+      'Tap one die. Reroll it for a random face, or use a move from your pack to set its value. Try two of a kind or three consecutive faces. Order doesn’t matter.',
+      'Watch the damage on the attack buttons change. Tap your hand name to see why. Attack, Guard or use an art to play the hand. Your dice and edits refresh each turn.',
+      'FP is focus. Attack to recover 1, or Guard to block 80% and recover 3. If you see Shell, try magic from Arts & tonics.',
+    ],
+    [
+      'book',
+      'Voyage quests',
+      'Win six fights to finish a chapter. Pick a power after each of the first five wins. At each fork, visit port to heal or hunt for a relic. Use the hunt hand once and win to keep the relic.',
+      'Open Quests at port, between fights or from the battle heading. A companion’s request counts one win per fight if you played the right hand. Two such wins earn gems, a letter and a new dice power for that ally.',
+      'You can always retry. End voyage keeps your loot, request progress and recruits. Your temporary powers expire and you start at fight one next time.',
+    ],
+    [
+      'bag',
+      'Pack and Forge',
+      'Only packed gear grants bonuses. Select gear from the grid or reserve. Rotate it, then tap the top left of its new space. Stow gear to free up cells. Gold cells add half the base power.',
+      'Check the link description and fit the matching pieces edge to edge. Two links grant another die edit. Buy more space at the outfitter.',
+      'Choose your boss drop at port. The Forge spends gems for upgrades and spare copies for fusion. A + means at least one piece is ready to fuse.',
+    ],
+    [
+      'star',
+      'Skills and crew',
+      'Level up to earn points. Pick a section and learn its first skill. Each specialty gives you a dice power. Grow neighboring sections together to unlock their shared powers. You can refund skills.',
+      'In Crew, pick up to two heroes or pets. Both give passive bonuses. Heroes can also act from Arts & tonics. Those moves share a cooldown.',
+    ],
+    [
+      'crown',
+      'Bosses and Heat',
+      'Match the Break pattern above the boss, then act. The hand gains +1.00 damage multiplier and 50 points of block. Watch for the new pattern at half life.',
+      'Winning opens another island. Revisit a cleared world to raise Heat. Higher Heat earns more XP and gold and adds new dangers. Tap Heat to inspect them before you sail.',
+    ],
+    [
+      'map',
+      'Explore on foot',
+      'Walk by tapping a destination or holding the D-pad. Tap a person or object to approach and interact, or press A beside them. The map button shows the whole area.',
+      'Follow the gold arrow to the keeper. Blue marks offer side quests. The north gate advances the story. The east gate leads to a side expedition. Use Atlas to revisit discovered places.',
+      'Rest or train at hearts. Pack the lens to spot secret stars. Read the tablets listed in Quests to strengthen your guest.',
+    ],
+  ]
+  const menu = () => help(back)
   panel(
     'How to Play',
-    tag('Dice Voyages') +
-      '<p>Pick a world and boss drop. Win six fights, choosing a temporary power after each victory. A clear opens the next world and a harder Heat here. Forge copies into stronger gear. Bring two recruits. Story and Voyages share your hero and loot.</p>' +
-      tag('Play a hand') +
-      '<p>Tap a die, then reroll or edit it. Try matching dice or three consecutive faces. Packed equipment and specialty skills change your options. Attack, Guard or use an art to end your turn. Tap ? in battle to see your dice rules.</p>' +
-      tag('Explore') +
-      '<p>Tap a tile to walk. Tap a person or object to approach and interact. Or hold the D-pad and press A on or beside a target. Tap the map button to see the whole area and plot a route.</p>' +
-      tag('Follow the gold arrow') +
-      '<p>Talk to the keeper in town. Blue marks offer side quests. Take the north gate for the story or the east gate for a side expedition. Use Atlas to return to a discovered area. Towns restore life.</p>' +
-      tag('Watch their intent') +
-      '<p>Attacks restore 1 focus (FP). Guard big hits to block 80% and restore 3 FP. Use magic against Shell. Guests join halfway through each region. Retreat or retry freely.</p>' +
-      tag('Pack for power') +
-      '<p>Only packed items grant bonuses. Tap gear, rotate, then tap the top left of its new space. Touch matching edges for links. Gold cells add 50% of base power. Spend gems on gear and gold at shops.</p>' +
-      tag('Grow & discover') +
-      '<p>Each of the six sections has three specialties. Forks meet at junctions. Tap a missing requirement to find its location. Try a build in Settings. Pack the lens to spot secret stars. Press A on hearts to rest or train. Read the tablets listed in Quests to strengthen your guest.</p>' +
+    '<p>Begin with Dice Voyages for quick battles, or explore on foot for towns and puzzles. Both share your hero and loot.</p>' +
+      topics
+        .map(([symbol, name, ...paragraphs]) =>
+          btn(
+            icon(symbol) + '<span>' + name + '</span>›',
+            () =>
+              panel(
+                name,
+                paragraphs.map((p) => '<p>' + p + '</p>').join('') + primary('Back to guide', menu),
+                menu,
+              ),
+            'guide-topic',
+          ),
+        )
+        .join('') +
       primary('Got it', back),
     back,
   )
@@ -311,7 +407,12 @@ function choose(dice = sailing) {
   sailing = dice
   panel(
     'Choose a class',
-    '<div class="classes">' +
+    '<small>' +
+      (sailing
+        ? 'Dice Voyages • Six fights per island. Shape your dice with gear and skills.'
+        : 'Explore on foot • Walk the islands, meet locals and solve puzzles.') +
+      '</small>' +
+      '<div class="classes">' +
       classes
         .map(([name, desc, skill, info, id], i) =>
           btn(
@@ -321,16 +422,22 @@ function choose(dice = sailing) {
               choose()
             },
             chosen === i ? 'selected' : '',
+            'aria-pressed="' + (chosen === i) + '"',
           ),
         )
         .join('') +
       '</div>' +
-      tag(classes[chosen][2] + ' • ' + gear[classes[chosen][4]][0]) +
-      '<p>' +
+      '<div class="loadout"><b>' +
+      classes[chosen][2] +
+      '</b> • ' +
       classes[chosen][3] +
-      '<br>' +
+      '<small>' +
+      icon(gear[classes[chosen][4]][5]) +
+      ' ' +
+      gear[classes[chosen][4]][0] +
+      ' grants ' +
       describe(gearRules[classes[chosen][4]]) +
-      '</p>' +
+      '</small></div>' +
       primary(sailing ? 'Begin voyages' : 'Begin adventure', () =>
         s
           ? panel(
@@ -340,18 +447,21 @@ function choose(dice = sailing) {
                 ' ' +
                 classes[s.c][0] +
                 ' in ' +
-                loc() +
+                whereabouts() +
                 '.</p>' +
                 row(btn('Cancel', choose), primary('Replace', start)),
               choose,
             )
           : start(),
       ),
+    close,
+    'class-choice',
   )
 }
 function start() {
   s = migrate(newGame(chosen))
   s.sailing = sailing
+  s.lessons.walk = !sailing
   resume()
   if (s.sailing) return
   talk(
@@ -363,6 +473,21 @@ function start() {
     close,
     'Explore',
   )
+}
+function explore() {
+  const first = s.lessons && !s.lessons.walk
+  if (first) s.lessons.walk = true
+  s.sailing = false
+  close()
+  if (first && tips())
+    talk(
+      'Explore on foot',
+      [
+        'Your gear and crew travel with you. Story has its own quests. Tap Ida with the gold mark to walk over and talk. Tap Voyages to return to port.',
+      ],
+      close,
+      'Explore',
+    )
 }
 function resume() {
   stamp = Date.now()
@@ -390,6 +515,7 @@ function bar(cur, max, cls = '') {
 }
 const hp = (t) => icon('heart') + s.hp + '/' + t.hp
 function render() {
+  firstRoll(s, tips())
   save()
   if (s.battle) return battleView()
   if (s.voyage) return views.stageWin()
@@ -979,6 +1105,9 @@ function packing() {
   panel(
     'Backpack',
     money() +
+      (tips()
+        ? '<small class="coach-note">Only packed gear changes your dice. Tap a piece to see its powers. Stow it to free up space.</small>'
+        : '') +
       '<div class="stats">' +
       Object.entries(labels)
         .map(([k, l]) => '<div><b>' + t[k] + '</b>' + l + '</div>')
@@ -1069,6 +1198,7 @@ function tree(trial = false) {
     close,
     ding,
     trial,
+    tips: tips(),
     save: () => {
       if (trial) return
       s.hp = Math.min(s.hp, stats(s).hp)
@@ -1083,6 +1213,9 @@ function retreat() {
 }
 const views = voyageView({
   state: () => s,
+  explore,
+  tips,
+  toggleTips,
   btn,
   primary,
   mini,
@@ -1177,7 +1310,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     }
     save()
     try {
-      sessionStorage.setItem('skyResume', playing ? 'yes' : 'no')
+      sessionStorage.setItem('skybound.dawn.resume', playing ? 'yes' : 'no')
     } catch {}
     location.reload()
   }
@@ -1201,8 +1334,8 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     })
     .catch(() => toast('Offline mode unavailable'))
   try {
-    if (sessionStorage.getItem('skyResume') === 'yes' && s) resume()
-    sessionStorage.removeItem('skyResume')
+    if (sessionStorage.getItem('skybound.dawn.resume') === 'yes' && s) resume()
+    sessionStorage.removeItem('skybound.dawn.resume')
   } catch {}
 }
 function openPlanner() {

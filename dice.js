@@ -1,3 +1,4 @@
+import { chapters, fulfilled } from './quests.js'
 import { relics, relicById, onHunt, huntGoal } from './relics.js'
 import { story } from './story.js'
 
@@ -189,7 +190,10 @@ export function diceKit(s, t) {
       stars += it.tier || 0
     }
   for (const track of t.paths) add(pathRules[track], track)
-  for (const id of activeCrew(s)) add(crew[id].rule, crew[id].name)
+  for (const id of activeCrew(s)) {
+    add(crew[id].rule, crew[id].name)
+    if (id < 8 && fulfilled(s, id)) add(chapters[id].gift, crew[id].name + ' • ' + chapters[id].request)
+  }
   const v = s.voyage
   if (v) {
     add(skies[v.r][1], skies[v.r][0])

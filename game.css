@@ -275,7 +275,7 @@ canvas {
   }
   .menu {
     bottom: calc(6% + var(--bottom));
-    width: min(67vw, 310px);
+    width: min(75vw, 325px);
     gap: 12px;
   }
   .menu button {
@@ -1332,4 +1332,45 @@ nav img.sprite {
   .skill-panel h2 {
     font-size: 21px;
   }
+}
+.loadout small {
+  margin-top: 5px;
+  color: #98ffe2;
+}
+.loadout .sprite {
+  width: 20px;
+}
+.coach-note {
+  color: #98ffe2;
+}
+@media (max-height: 700px), (max-width: 355px) {
+  .class-choice {
+    padding: 11px;
+    gap: 5px;
+  }
+  .class-choice article,
+  .classes {
+    gap: 5px;
+  }
+  .classes button {
+    padding: 5px 8px;
+    gap: 9px;
+    font-size: 18px;
+  }
+  .classes img {
+    width: 32px;
+  }
+  .class-choice small {
+    font-size: 16px;
+  }
+  .loadout {
+    font-size: 17px;
+  }
+}
+.guide-topic {
+  text-align: left;
+  padding: 10px 14px;
+}
+.guide-topic span {
+  flex: 1;
 }
