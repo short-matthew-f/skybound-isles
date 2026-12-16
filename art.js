@@ -379,3 +379,239 @@ export function draw(c, s, map, tick = 0, full = false, route = []) {
   stamp(ctx, env === 'sea' ? boat : env === 'sky' ? ship : heroes[s.c], x + 1, y)
   stamp(ctx, 'xxxxxxx/.xgggx./..xgx../...x...', x + 4, y - 6 - (tick % 2))
 }
+
+// Tiny deckhands. The pets are a pearl slime, a bat, a seedling and a fire fox.
+Object.assign(icons, {
+  mochi:
+    '.....xxx...../....xwcxx..../....xxxx..x../..xxccccxxgx./.xcwccccccxx./xcwcccccccccx/xcccccccccccx/xccxccccc xccx/xppxcccccxppx/xbcccxzxcccbx/.xbbcccccbbx./.xbbbxxxbbbx./..xxx...xxx..'
+      .replace(' ', '')
+      .replace('z', 'w'),
+  kiko: '............./.x..x...x..x./xpxxpxxxpxxpx/xmpmmpppmm pmx/xmmmmmpmmmmmx/xmxgxmxxgxmx./.xxgxmxxgxx../..xmmwwwmmx../...xmmwmmx.../....xmmmx..../.....xxx.....'.replace(
+    ' ',
+    '',
+  ),
+  sprig:
+    '..xxx...xxx../.xlltx.xlltx./..xtltxlltx../...xxxxxxx.../..xllyylllx../.xllyylllltx./xllyllllllltx/xllxllwllxltx/xllxllwllxltx/.xttllwllttx./..xtttttttx../..xggxxxggx../...xx...xx...',
+  flick:
+    '.xx.......xx./.xox.....xox./.xyoxxxxoxyx./.xgoogoogogx./.xogggggggox./.xogxgggxgox./.xwgxgggxgwx./..xwwgxwwwx.x/...xwwwwwxxgx/...xowwwoxygx/..xgoxxogxox./..xggxxggxx../...xx..xx....',
+  die: '..xxxxxxxxx../.xwwwwwwwwwx./xwwwwwwwwwwsx/xwwxxwwwxxwsx/xwwxxwwwxxwsx/xwwwwwwwwwwsx/xwwwwxxwwwwsx/xwwwwxxwwwwsx/xwwxxwwwxxwsx/xwwxxwwwxxwsx/xwwwwwwwwwwsx/.xsssssssssx./..xxxxxxxxx..',
+})
+export function portrait(id) {
+  if (id >= 8) return icon(['mochi', 'kiko', 'sprig', 'flick'][id - 8])
+  const key = 'crew' + id
+  if (!cache[key]) {
+    const c = canvas(13, 16)
+    const shade = ['c', 'p', 'v', 'r', 'b', 'g', 'l', 's'][id]
+    stamp(c.getContext('2d'), heroes[[0, 2, 1, 0, 3, 2, 3, 1][id]], 0, 0, {
+      n: palette[shade],
+      p: palette[shade],
+      l: palette[shade],
+      b: palette[shade],
+      g: palette[shade],
+    })
+    cache[key] = c.toDataURL()
+  }
+  return icon(key)
+}
+
+// Small, layered battlefields are drawn at native pixel resolution and cached.
+const skies = [
+  [
+    '#1486ee',
+    '#66dffe',
+    '#ffd96e',
+    '#3fa8d6',
+    '#337db8',
+    '#0d90d1',
+    '#55deff',
+    '#8ee053',
+    '#358e44',
+    '#975238',
+  ],
+  [
+    '#2060bd',
+    '#ffd8a1',
+    '#fff38f',
+    '#7d84c4',
+    '#405b91',
+    '#167cc8',
+    '#50e3ff',
+    '#efc964',
+    '#d5995c',
+    '#92503c',
+  ],
+  [
+    '#171635',
+    '#7954c0',
+    '#ef97ff',
+    '#523883',
+    '#392669',
+    '#5235b1',
+    '#22eded',
+    '#b4b8fe',
+    '#715eb1',
+    '#35234b',
+  ],
+  [
+    '#782359',
+    '#ff8540',
+    '#fff079',
+    '#cc4543',
+    '#842543',
+    '#f74626',
+    '#ffd755',
+    '#664153',
+    '#432843',
+    '#281b38',
+  ],
+  [
+    '#1d70ae',
+    '#64eee4',
+    '#cdffcd',
+    '#51b4bb',
+    '#167685',
+    '#318dc5',
+    '#8ef8ed',
+    '#7ee352',
+    '#12705f',
+    '#373257',
+  ],
+  [
+    '#cb4362',
+    '#ffda79',
+    '#fff7a5',
+    '#e39265',
+    '#ad5461',
+    '#d66248',
+    '#ffd685',
+    '#ffdb73',
+    '#c6744b',
+    '#623455',
+  ],
+  [
+    '#4651bb',
+    '#92edff',
+    '#fff8c8',
+    '#858cee',
+    '#6574c8',
+    '#a6d6ff',
+    '#f6fff7',
+    '#f7f4ff',
+    '#aea1fa',
+    '#6756b2',
+  ],
+  [
+    '#241b55',
+    '#b45bbe',
+    '#ffc787',
+    '#8949a3',
+    '#672f78',
+    '#562d98',
+    '#fea2ff',
+    '#edc9ff',
+    '#9c75e8',
+    '#462065',
+  ],
+]
+const scenery = []
+export function landscape(r) {
+  if (scenery[r]) return scenery[r]
+  const c = canvas(180, 110),
+    g = c.getContext('2d'),
+    [sky, mist, sun, far, near, waves, foam, turf, soil, rock] = skies[r]
+  const rect = (x, y, w, h, col) => paint(g, Math.floor(x), Math.floor(y), Math.ceil(w), Math.ceil(h), col)
+  const noise = (i) => (Math.imul(i * 317 + 573 + r * 67, 1103515245) >>> 16) % 101
+  const grad = g.createLinearGradient(0, 0, 0, 80)
+  grad.addColorStop(0, sky)
+  grad.addColorStop(1, mist)
+  rect(0, 0, 180, 110, grad)
+  function orb(x, y, n, col) {
+    for (let j = -n; j <= n; j++) {
+      const b = Math.round(Math.sqrt(n * n - j * j))
+      rect(x - b, y + j, 2 * b + 1, 1, col)
+    }
+  }
+  orb(56, 32, 14, sun)
+  if (r === 7) orb(59, 29, 13, sky)
+  for (let i = 0; i < 55; i++) rect(noise(i) * 1.8, noise(i * 3) % 54, 1, 1, '#ffffff85')
+  for (let i = 1; i < 9; i++) {
+    const x = noise(i) * 1.9 - 19,
+      y = 9 + (noise(i * 4) % 39)
+    for (let j = 0; j < 6; j++) {
+      const h = 2 + (noise(i * 6 + j) % 7)
+      rect(x + 5 * j, y - h, 10, h, '#ffffff91')
+      rect(x + 5 * j, y - h, 10, 2, '#fffadd')
+    }
+    rect(x - 8, y, 48, 2, '#ffffff66')
+  }
+  for (let layer = 0; layer < 2; layer++) {
+    for (let x = 0; x < 180; x++) {
+      const y = Math.floor(
+        58 +
+          layer * 10 +
+          8 * Math.sin(x / 10 + r + layer * 10) +
+          4 * Math.sin(x / 4) +
+          (noise(x + layer * 13) % 3),
+      )
+      rect(x, y, 1, 85 - y, layer ? near : far)
+      if (y < 54 && !layer) rect(x, y, 1, 54 - y, foam)
+      if (r === 2) {
+        rect(x, 0, 1, 10 + (noise(Math.floor(x / 4)) % 21), near)
+        rect(x, 0, 1, noise(x) % 11, sky)
+      }
+    }
+  }
+  rect(0, 77, 180, 33, waves)
+  for (let j = 0; j < 120; j++)
+    rect(noise(j * 2) * 1.8, 77 + (noise(j * 7) % 33), (noise(j) % 9) + 2, 1, foam)
+  function cliff(x, y, w) {
+    rect(x, y + 3, w, 40, rock)
+    for (let i = x + 1; i < x + w - 2; i += 4) {
+      rect(i, y + 2, 3, 7 + (noise(i) % 24), '#00000030')
+      rect(i, y, 4, 5 + (noise(i) % 9), soil)
+      rect(i + 1, y + 4, 1, noise(i) % 14, '#fff4cc55')
+      if (i % 3) rect(i, y - 2, 2, 2, turf)
+    }
+    rect(x, y, w, 3, turf)
+    rect(x + 1, y, w - 2, 1, '#ffffbd')
+  }
+  cliff(12, 74, 69)
+  if (r === 0 || r === 4) {
+    stamp(g, tree, 18, 59)
+    stamp(g, tree, 56, 57)
+    stamp(g, house, 33, 59)
+    rect(65, 50, 9, 24, cream)
+    rect(71, 51, 3, 23, '#9bc1f2')
+    rect(65, 59, 9, 6, '#ff5544')
+    rect(64, 49, 11, 3, ink)
+    rect(66, 44, 7, 5, gold)
+    rect(68, 44, 3, 5, cream)
+    for (let i = 0; i < 6; i++) rect(63 + i, 44 - i, 13 - i * 2, 1, '#ec4545')
+  } else if (r === 1) {
+    stamp(g, boat, 21, 62)
+    stamp(g, boat, 54, 61)
+    stamp(g, boat, 95, 68)
+  } else if (r === 2 || r === 3) {
+    for (let k = 0; k < 5; k++) {
+      const x = 22 + k * 10
+      for (let j = 0; j < 22 + (noise(k) % 14); j++)
+        rect(x + j / 7, 73 - j, Math.min(7, 1 + (26 - j) / 3), 1, k % 2 ? sun : foam)
+    }
+  } else {
+    for (let i = 0; i < 5; i++) {
+      let x = 20 + i * 11,
+        h = [19, 28, 38, 28, 19][i]
+      rect(x, 74 - h, 8, h, cream)
+      rect(x + 4, 74 - h, 4, h, soil)
+      rect(x + 2, 78 - h, 3, 7, near)
+      rect(x - 1, 72 - h, 10, 3, gold)
+      for (let k = 0; k < 8; k++) rect(x - 1 + k / 2, 71 - h - k, 10 - k, 1, near)
+    }
+    stamp(g, ship, 78, 33)
+  }
+  cliff(-4, 93, 80)
+  cliff(92, 93, 95)
+  for (const x of [0, 8, 162, 174]) stamp(g, tree, x - 4, 80, { l: turf, t: soil, d: rock, y: foam })
+  scenery[r] = c.toDataURL()
+  return scenery[r]
+}

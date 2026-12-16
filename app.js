@@ -1,3 +1,6 @@
+import { voyageView } from './voyage-view.js'
+import { describe, gearRules, recruit } from './dice.js'
+import { finishStage, returnToPort, unlocked } from './voyage.js'
 import { showTree } from './star-view.js'
 import { challenge, trialFloors } from './trials.js'
 import { story, endings, letters } from './story.js'
@@ -13,9 +16,13 @@ import {
   riddles,
   runes,
   sequence,
-  biome,
 } from './world.js'
 import {
+  migrate,
+  gearPower,
+  tiers,
+  fusionCost,
+  upgrade,
   classes,
   gear,
   goods,
@@ -33,12 +40,10 @@ import {
   gain,
   target,
   encounter,
-  actions,
   turn,
-  intent,
   reward,
 } from './engine.js'
-import { icon, logo, canvas, beasts, draw, objectAt } from './art.js'
+import { icon, logo, draw, objectAt } from './art.js'
 const $ = (q) => document.querySelector(q),
   game = $('#game'),
   modal = $('#modal'),
@@ -52,7 +57,7 @@ function load(k) {
     return null
   }
 }
-let s = load(slot),
+let s = migrate(load(slot)),
   cfg = load(prefs) || { sound: true, music: false, fast: false },
   playing = false,
   map,
@@ -160,10 +165,13 @@ function stop() {
   clearTimeout(timer)
   clearInterval(hold)
 }
-function close() {
+function hide() {
   modal.innerHTML = ''
   game.inert = false
   stop()
+}
+function close() {
+  hide()
   if (playing) render()
 }
 function panel(name, html, back = close, cls = '') {
@@ -215,6 +223,17 @@ const motes = Array.from(
     i * 0.31 +
     's"></i>',
 ).join('')
+function voyages() {
+  if (!s) return choose(true)
+  if (!s.battle && !s.voyage) {
+    if (!s.sailing && !s.records.some((r) => r.wins)) {
+      s.world = s.r
+      s.heat = 0
+    }
+    s.sailing = true
+  }
+  resume()
+}
 function home() {
   save()
   playing = false
@@ -231,9 +250,10 @@ function home() {
     '<div class="brand">' +
     logo() +
     '</div><div class="menu">' +
-    (s
-      ? primary(icon('play') + 'Continue', resume) + btn(icon('star') + 'New Game', choose)
-      : primary(icon('play') + 'New Game', choose)) +
+    (s?.sailing || s?.battle
+      ? primary(icon('play') + 'Continue', resume)
+      : primary(icon('die') + 'Dice Voyages', voyages) + (s ? btn(icon('map') + 'Continue', resume) : '')) +
+    btn(icon('star') + 'New Game', () => choose(false)) +
     btn(icon('book') + 'How to Play', () => help()) +
     '</div>'
 }
@@ -267,7 +287,11 @@ function settings() {
 function help(back = close) {
   panel(
     'How to Play',
-    tag('Explore') +
+    tag('Dice Voyages') +
+      '<p>Pick a world and boss drop. Win six fights, choosing a temporary power after each victory. A clear opens the next world and a harder Heat here. Forge copies into stronger gear. Bring two recruits. Story and Voyages share your hero and loot.</p>' +
+      tag('Play a hand') +
+      '<p>Tap a die, then reroll or edit it. Try matching dice or three consecutive faces. Packed equipment and specialty skills change your options. Attack, Guard or use an art to end your turn. Tap ? in battle to see your dice rules.</p>' +
+      tag('Explore') +
       '<p>Tap a tile to walk. Tap a person or object to approach and interact. Or hold the D-pad and press A on or beside a target. Tap the map button to see the whole area and plot a route.</p>' +
       tag('Follow the gold arrow') +
       '<p>Talk to the keeper in town. Blue marks offer side quests. Take the north gate for the story or the east gate for a side expedition. Use Atlas to return to a discovered area. Towns restore life.</p>' +
@@ -281,8 +305,10 @@ function help(back = close) {
     back,
   )
 }
-let chosen = 0
-function choose() {
+let chosen = 0,
+  sailing = false
+function choose(dice = sailing) {
+  sailing = dice
   panel(
     'Choose a class',
     '<div class="classes">' +
@@ -302,8 +328,10 @@ function choose() {
       tag(classes[chosen][2] + ' • ' + gear[classes[chosen][4]][0]) +
       '<p>' +
       classes[chosen][3] +
+      '<br>' +
+      describe(gearRules[classes[chosen][4]]) +
       '</p>' +
-      primary('Begin adventure', () =>
+      primary(sailing ? 'Begin voyages' : 'Begin adventure', () =>
         s
           ? panel(
               'Replace save?',
@@ -322,8 +350,10 @@ function choose() {
   )
 }
 function start() {
-  s = newGame(chosen)
+  s = migrate(newGame(chosen))
+  s.sailing = sailing
   resume()
+  if (s.sailing) return
   talk(
     'Act I • The Hollow Sky',
     [
@@ -340,6 +370,7 @@ function resume() {
   document.body.className = 'play'
   map = mapFor(s.r, s.f)
   close()
+  if (s.sailing || s.battle) return
   if (flag(s, 'trial') && !cleared(s)) trial()
   if (s.zones[7].clear === 6 && s.ending == null) ending()
 }
@@ -361,6 +392,8 @@ const hp = (t) => icon('heart') + s.hp + '/' + t.hp
 function render() {
   save()
   if (s.battle) return battleView()
+  if (s.voyage) return views.stageWin()
+  if (s.sailing) return views.port()
   let t = stats(s)
   game.innerHTML =
     '<section class="console">' +
@@ -391,6 +424,7 @@ function render() {
       ['star', 'Skills' + (s.points ? ' +' : ''), tree],
       ['book', 'Quests', journal],
       ['atlas', 'Atlas', atlas],
+      ['die', 'Voyages', voyages],
     ]
       .map(([i, l, f]) => btn(icon(i) + l, f))
       .join('') +
@@ -456,7 +490,7 @@ function step(x, y, last) {
   save()
 }
 function move(i) {
-  if (!playing || s.battle || modal.innerHTML) return
+  if (!playing || s.sailing || s.battle || modal.innerHTML) return
   let [x, y] = [
     [0, -1],
     [-1, 0],
@@ -475,7 +509,7 @@ game.addEventListener('pointerdown', (e) => {
 })
 for (let k of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(k, () => clearInterval(hold))
 window.addEventListener('keydown', (e) => {
-  if (!playing || modal.innerHTML || s.battle) return
+  if (!playing || s.sailing || modal.innerHTML || s.battle) return
   let d = ['ArrowUp', 'ArrowLeft', 'ArrowRight', 'ArrowDown'].indexOf(e.key)
   if (d >= 0) {
     e.preventDefault()
@@ -655,11 +689,14 @@ function complete() {
     f = s.f
   if (f > 6) z.extra = Math.max(z.extra, f - 6)
   else z.clear = Math.max(z.clear, f)
-  if (f === 3) z.guest = true
+  if (f === 3) {
+    z.guest = true
+    recruit(s, s.r)
+  }
   const level = gain(s, 30 + s.r * 14),
     msg =
       f === 3
-        ? a.join
+        ? a.join + (s.party.includes(s.r) ? '' : ' Find me in Crew at the voyage port.')
         : f === 6
           ? a.end
           : f === 9
@@ -755,7 +792,8 @@ function journal() {
     z = zone(s)
   panel(
     'Quest log',
-    tag('Act I • Chapter ' + (s.r + 1) + '/8') +
+    btn('Manage crew', () => views.party()) +
+      tag('Act I • Chapter ' + (s.r + 1) + '/8') +
       title(a.title) +
       '<p>' +
       objective(s) +
@@ -854,7 +892,7 @@ function shop() {
       btn('Gem • 25g', s.gold >= 25 ? () => buy(25, () => s.gems++) : null) +
       tag('Local gear') +
       goods
-        .slice(0, 8 + s.r)
+        .slice(0, 8 + (s.sailing && unlocked(s, s.world) ? s.world : s.r))
         .filter((id) => !s.items.find((it) => it.id === id))
         .map((id) => {
           let [label, , , , desc, img] = gear[id],
@@ -882,7 +920,7 @@ function select(i) {
 function packing() {
   const it = s.items[selected],
     id = it.id,
-    [name, , attr, val, desc, img] = gear[id],
+    [name, , attr, , desc] = gear[id],
     t = stats(s),
     [w, h] = bagSizes[s.bag],
     price = it.lv + 1
@@ -946,16 +984,20 @@ function packing() {
       '<div class="item"><div class="preview">' +
       preview +
       '</div><div><b>' +
+      tiers[it.tier] +
+      ' ' +
       name +
       ' +' +
       it.lv +
       '</b>　+' +
-      (t.bonus[id] || Math.ceil(val * (1 + it.lv * 0.5))) +
+      (t.bonus[id] || gearPower(it)) +
       ' ' +
       labels[attr] +
       '<small>' +
       (t.links[id] ? '✓ Linked • ' : '') +
       desc +
+      '</small><small class="dice-rule">' +
+      describe(gearRules[id]) +
       '</small></div></div>' +
       row(
         btn('Rotate', () => {
@@ -975,13 +1017,15 @@ function packing() {
           it.lv === 5 ? 'Max' : icon('gem') + price + ' ↑',
           it.lv < 5 && s.gems >= price
             ? () => {
-                it.lv++
-                s.gems -= price
+                upgrade(s, it)
                 ding()
                 update()
               }
             : null,
         ),
+      ) +
+      btn('Forge • ' + (fusionCost(it) ? it.copies + '/' + fusionCost(it) + ' copies' : 'Mythic'), () =>
+        views.forge(it),
       ) +
       '<small>Pick gear, rotate, then tap its top-left position. Gold cells boost base stats by ' +
       (50 + (t.hot || 0)) +
@@ -998,10 +1042,12 @@ function packing() {
       '<div class="tray">' +
       (inventory(true) || 'Empty') +
       '</div>' +
-      btn('Visit outfitter', () => {
-        enter(s.r, 0)
-        shop()
-      }),
+      (s.voyage
+        ? ''
+        : btn('Visit outfitter', () => {
+            if (!s.sailing) enter(s.r, 0)
+            shop()
+          })),
     close,
     'packing',
   )
@@ -1022,64 +1068,38 @@ function tree(trial = false) {
     },
   })
 }
+function retreat() {
+  s.battle = null
+  close()
+  toast('Withdrew safely')
+}
+const views = voyageView({
+  state: () => s,
+  btn,
+  primary,
+  mini,
+  panel,
+  close,
+  hide,
+  ding,
+  tone,
+  save,
+  game,
+  pack,
+  tree,
+  settings,
+  shop,
+  tag,
+  bar,
+  line,
+  fight,
+  retreat,
+  home,
+})
 function battleView() {
   const b = s.battle,
-    t = stats(s),
-    e = intent(s),
-    guest = zone(s).guest
-  const stage = biome(s.r, s.f)
-  game.innerHTML =
-    '<section class="console fight">' +
-    line(
-      b.name + (b.kind === 'boss' && b.hp <= b.max / 2 ? ' • Fury' : ''),
-      b.hp + '/' + b.max + '　Lv ' + b.l,
-    ) +
-    bar(b.hp, b.max, 'enemy') +
-    '<div class="arena ' +
-    stage +
-    '"><canvas id="monster" width="160" height="160"></canvas>' +
-    icon(s.c) +
-    (guest ? icon((s.r + 1) % 4) : '') +
-    '</div>' +
-    '<div class="intent">' +
-    (b.hp ? e.name + ' • ' + e.damage + ' damage' : 'Victory!') +
-    '</div><div class="log">' +
-    b.log +
-    '</div>' +
-    line(classes[s.c][0] + (b.charge ? ' ★' : ''), hp(t) + '　' + b.fp + '/' + t.fp + ' FP') +
-    bar(s.hp, t.hp) +
-    (guest ? '<small>' + act().guest + ' • ' + act().effect + '</small>' : '') +
-    '<div class="moves">' +
-    actions(s)
-      .map(([key, label, cost, desc]) =>
-        btn(
-          '<span>' + label + (cost ? ' · ' + cost : '') + '<small>' + desc + '</small></span>',
-          cost > b.fp ||
-            (key === 'guest' && b.cd) ||
-            (key === 'pot' && !s.pots && !(t.remedyPlus && !b.usedTonic))
-            ? null
-            : () => fight(key),
-          key === 'attack' ? 'primary' : '',
-        ),
-      )
-      .join('') +
-    '</div>' +
-    btn(
-      b.kind === 'wild' ? 'Flee' : 'Withdraw',
-      () => {
-        s.battle = null
-        close()
-        toast('Withdrew safely')
-      },
-      'flee',
-    ) +
-    '</section>'
-  let c = $('#monster')
-  function show() {
-    if (beasts.length) c.getContext('2d').drawImage(beasts[b.sprite], 0, 0, 160, 160)
-    else if (c.isConnected) setTimeout(show, 150)
-  }
-  show()
+    t = stats(s)
+  views.battle()
   if (!s.hp) {
     panel(
       'Fallen',
@@ -1090,7 +1110,8 @@ function battleView() {
           encounter(s, b.kind, b.id)
           close()
         }) +
-        btn('Rest & regroup', () => {
+        btn(s.voyage ? 'End voyage & keep loot' : 'Rest & regroup', () => {
+          if (s.voyage) returnToPort(s)
           s.battle = null
           s.hp = t.hp
           s.pots = b.startPots ?? s.pots
@@ -1110,6 +1131,12 @@ function fight(key) {
     const damage = b.log.match(/Dealt (\d+)/)
     $('.arena').classList.add(damage ? 'hit' : 'guard')
     if (damage) $('.arena').insertAdjacentHTML('beforeend', '<em>−' + damage[1] + '</em>')
+    return
+  }
+  if (s.voyage) {
+    finishStage(s)
+    ding()
+    close()
     return
   }
   const prizes = reward(s),
@@ -1171,6 +1198,10 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   } catch {}
 }
 function openPlanner() {
+  if (location.hash === '#voyages') {
+    history.replaceState(null, '', location.pathname + location.search)
+    return voyages()
+  }
   if (location.hash !== '#skills') return
   history.replaceState(null, '', location.pathname + location.search)
   tree(true)

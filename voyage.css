@@ -1,0 +1,707 @@
+/* Voyage map */
+.port,
+.roll-fight,
+.draft,
+.clear-screen {
+  gap: clamp(5px, 1vh, 10px);
+  background: linear-gradient(160deg, #204378, #11284e 46%, #0e1b3d);
+}
+:is(.port, .roll-fight, .draft, .clear-screen) > *:not(.vista) {
+  flex-shrink: 0;
+}
+.port .hud {
+  gap: 10px;
+  padding: 4px 3px;
+}
+.port .hud > div:first-of-type {
+  max-width: 48%;
+}
+.port .hud strong {
+  font-size: clamp(16px, 4.5vw, 21px);
+}
+.port .hud > div.purse {
+  flex: 0 0 auto;
+  margin-left: auto;
+  white-space: nowrap;
+  font-size: 19px;
+}
+.purse img,
+.forge-title b img {
+  width: 20px;
+}
+.bar.xp {
+  height: 7px;
+  margin: 6px 0 3px;
+}
+.xp i {
+  background: #9784fa;
+  border-color: #c8c1ff;
+}
+.world-top,
+.sail-row,
+.party-row,
+.heat-row,
+.loot-pick,
+.fight-head,
+.forge-title,
+.recruit,
+.prep,
+.hand-line,
+.die-tools,
+.win-heading,
+.haul {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+}
+.turn-page,
+.heat-row button:not(.heat-value) {
+  font: 700 29px/1 Pixel;
+  padding: 1px;
+  flex: 0 0 46px;
+}
+.world-title,
+.heat-value {
+  box-shadow: none;
+  border: none;
+  background: none;
+  padding: 1px 0;
+  font-size: 20px;
+}
+.world-title {
+  font: 12px/1.15 Retro;
+  letter-spacing: 1px;
+  color: #ffcf52;
+}
+.world-title strong {
+  display: block;
+  font-size: clamp(24px, 6.6vw, 31px);
+  letter-spacing: 0;
+  margin-top: 6px;
+}
+.weather {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: center;
+  color: #e0f2ff;
+  min-height: 40px;
+  line-height: 1;
+}
+.weather img {
+  width: 24px;
+}
+.vista.arena {
+  background-size: 100% 100%;
+  border-radius: 5px;
+  image-rendering: pixelated;
+  box-shadow: 0 2px #426395;
+  min-height: 134px;
+  flex: 1;
+}
+.vista:after {
+  display: none;
+}
+.vista.arena canvas {
+  height: 76%;
+  max-width: 48%;
+  right: 4%;
+  bottom: 14%;
+  object-position: 50% 100%;
+  filter: drop-shadow(0 4px 0 #14204355);
+}
+.vista.arena img {
+  width: auto;
+  max-width: 15%;
+  object-fit: contain;
+  height: 32%;
+  left: 22%;
+  bottom: 14%;
+}
+.vista.arena img + img {
+  width: auto;
+  max-width: 11%;
+  height: 22%;
+  left: 12%;
+  bottom: 17%;
+}
+.vista.arena img + img + img {
+  left: 3%;
+  height: 19%;
+  bottom: 14%;
+}
+.boss-label {
+  color: #ffefa8;
+  left: 0;
+  bottom: 0;
+  background: #07132ded;
+  padding: 3px 8px;
+  font-size: 17px;
+  filter: none;
+}
+.deck,
+.dice-mat {
+  border: 2px solid #091831;
+  border-radius: 7px;
+  box-shadow:
+    inset 0 0 0 2px #355183,
+    0 2px #243e65;
+  background: #0d1c39;
+  padding: 10px;
+  display: grid;
+  gap: 8px;
+}
+.deck .heat-row {
+  border-bottom: 2px solid #28426b;
+  padding: 0 0 6px;
+}
+.heat-value {
+  color: #ffa87c;
+}
+.heat-value small {
+  font-size: 17px;
+}
+.loot-pick {
+  text-align: left;
+  padding: 8px 12px;
+}
+.loot-pick > span {
+  flex: 1;
+}
+.loot-pick b {
+  font-size: 16px;
+}
+.loot-pick img {
+  width: 32px;
+}
+.party-row button {
+  min-width: 0;
+  min-height: 48px;
+  padding: 6px 2px;
+  font-size: 17px;
+}
+.party-row img {
+  width: 28px;
+}
+.sail-row button {
+  min-height: 58px;
+}
+.sail-row .primary {
+  font-size: 23px;
+}
+.sail-row .square {
+  font-size: 23px;
+  flex-basis: 54px;
+}
+.port > small {
+  text-align: center;
+}
+.recruit {
+  text-align: left;
+  font-size: 19px;
+  gap: 12px;
+  justify-content: flex-start;
+  padding: 10px;
+}
+.recruit img,
+.forge-title > img {
+  width: 36px;
+}
+.locked {
+  background: #0b193144;
+}
+.locked img {
+  filter: brightness(0.4);
+}
+.forge-title > span {
+  flex: 1;
+  font: 700 21px Pixel;
+}
+.forge-tray b {
+  position: absolute;
+  right: 0;
+  top: 0;
+  text-shadow: 1px 1px var(--ink);
+  font-size: 18px;
+}
+.dice-rule {
+  color: #8dffcf;
+}
+.draft,
+.clear-screen {
+  text-align: center;
+  justify-content: center;
+  gap: clamp(6px, 1.9vh, 18px);
+}
+.draft .deck {
+  color: #e1f5ff;
+  gap: 5px;
+}
+.win-heading {
+  justify-content: center;
+  color: var(--gold);
+  font: clamp(16px, 4.6vw, 20px) Retro;
+  text-shadow: 0 3px #6b3033;
+}
+.win-heading img {
+  width: 34px;
+}
+.blessings {
+  display: grid;
+  gap: 9px;
+}
+.blessing {
+  padding: 11px;
+  gap: 12px;
+  text-align: left;
+  justify-content: space-between;
+  font-size: 21px;
+}
+.blessing img {
+  width: 35px;
+}
+.blessing span {
+  flex: 1;
+}
+.blessing small {
+  margin-top: 4px;
+  color: #e1f4ff;
+}
+.pick1 {
+  background: #483371;
+  box-shadow:
+    inset 0 0 0 2px #a880dd,
+    inset 0 -5px #2e1e59;
+}
+.pick2 {
+  background: #13605a;
+  box-shadow:
+    inset 0 0 0 2px #41b7a7,
+    inset 0 -5px #0c3b41;
+}
+.prep {
+  gap: 3px;
+}
+.prep button {
+  font: 19px Text;
+  gap: 2px;
+  padding: 3px;
+}
+.prep img {
+  width: 19px;
+}
+.clear-screen .vista {
+  max-height: 32vh;
+}
+.clear-screen .tag,
+.haul {
+  justify-content: center;
+}
+.haul {
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.clear-screen .vista canvas {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+/* Combat */
+.roll-fight {
+  justify-content: flex-start;
+  gap: clamp(4px, 0.94vh, 9px);
+}
+.fight-head {
+  text-align: center;
+  color: #def5ff;
+}
+.pause {
+  padding: 4px 9px;
+  width: auto;
+  min-width: 44px;
+}
+.fight-head > div {
+  flex: 1;
+}
+.pip-track {
+  display: flex;
+  gap: 5px;
+  margin: 5px auto 1px;
+  max-width: 230px;
+  width: 100%;
+}
+.pip-track i {
+  width: 100%;
+  height: 7px;
+  background: #476192;
+  box-shadow: 0 2px var(--ink);
+  transform: skewX(-15deg);
+}
+.pip-track .past {
+  background: #60ddae;
+}
+.pip-track .now {
+  background: var(--gold);
+  border-top: 2px solid #fffea3;
+}
+.roll-fight .bar {
+  margin: 4px 1px 2px;
+  height: 9px;
+}
+.roll-fight .enemy-life b {
+  color: #ffac95;
+}
+.roll-fight .player-life b {
+  color: #9cdafe;
+}
+.roll-fight .log {
+  color: #a9d7fd;
+  font-size: 18px;
+  min-height: 19px;
+  line-height: 1;
+  text-wrap: balance;
+}
+.roll-fight .intent {
+  color: #ffcc98;
+  line-height: 1.1;
+}
+.roll-fight .line {
+  line-height: 1;
+}
+.roll-fight .intent,
+.roll-fight .line {
+  font-size: clamp(18px, 5.2vw, 23px);
+}
+.dice-mat {
+  text-align: center;
+  background: radial-gradient(ellipse at center, #184572, #0d1c3b);
+  padding: 10px 12px;
+  gap: 5px;
+}
+.hand-line strong {
+  font-size: 23px;
+}
+.hand-line b {
+  color: #ffda6c;
+  font: 16px Retro;
+}
+.dice-mat small {
+  font-size: 18px;
+  color: #a8d6ff;
+}
+.hand {
+  display: grid;
+  justify-content: center;
+  grid-template-columns: repeat(var(--count), minmax(0, 65px));
+  gap: clamp(4px, 1.8vw, 10px);
+  margin: 9px 0 12px;
+}
+.cube {
+  display: block;
+  min-height: 0;
+  aspect-ratio: 1;
+  border: 2px solid #092043;
+  box-shadow:
+    0 5px #779ac7,
+    0 7px #09162e,
+    inset 0 -4px #d1e0ef,
+    inset 0 3px white;
+  background: #fffdf1;
+  padding: 0;
+  border-radius: 14%;
+  color: #192c54;
+}
+.cube.match {
+  background: #ffe49a;
+  box-shadow:
+    0 5px #d27c29,
+    0 7px #09162e,
+    inset 0 -4px #ffc24e,
+    inset 0 3px #ffffe1;
+  color: #752b27;
+}
+.cube.focus-die {
+  outline: 3px solid #69fff5;
+  outline-offset: 1px;
+  transform: translateY(-3px);
+}
+.cube.focus-die:before {
+  content: '';
+  position: absolute;
+  inset: calc(100% + 7px) 40% auto;
+  height: 6px;
+  background: #69fff5;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.face {
+  position: absolute;
+  inset: 13%;
+  display: grid;
+  grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+  gap: 6%;
+  pointer-events: none;
+}
+.face i {
+  background: currentColor;
+  border-radius: 28%;
+  box-shadow: inset 0 2px #0003;
+}
+.tumble {
+  animation: tumble 0.28s steps(6);
+}
+@keyframes tumble {
+  0% {
+    transform: translateY(-8px) rotate(-15deg) scale(0.8);
+  }
+  50% {
+    transform: translateY(0) rotate(7deg) scale(1.1);
+  }
+}
+.die-tools {
+  gap: 5px;
+}
+.die-tools button {
+  font-size: 17px;
+  padding: 6px 2px;
+  min-width: 0;
+}
+.die-tools button:disabled {
+  opacity: 0.6;
+}
+.reroll {
+  background: #15655e;
+  box-shadow:
+    inset 0 0 0 2px #48b6af,
+    inset 0 -5px #103b48,
+    0 2px var(--ink);
+}
+.roll-fight .moves {
+  gap: 6px;
+}
+.roll-fight .moves button {
+  font-size: 18px;
+  min-height: 55px;
+  padding: 7px 2px 9px;
+}
+.roll-fight .moves small {
+  font-size: 17px;
+}
+.art-btn {
+  background: #55388d;
+  box-shadow:
+    inset 0 0 0 2px #b29bec,
+    inset 0 -5px #332162,
+    0 2px #101936;
+}
+@media (max-height: 745px) {
+  .port,
+  .roll-fight,
+  .draft {
+    gap: 5px;
+  }
+  .port .weather {
+    font-size: 18px;
+    min-height: 25px;
+  }
+  .sail-row button {
+    min-height: 46px;
+  }
+  .port .deck {
+    padding: 6px;
+    gap: 3px;
+  }
+  .heat-row .heat-value {
+    font-size: 17px;
+  }
+  .deck .heat-row {
+    padding-bottom: 2px;
+  }
+  .port .loot-pick,
+  .party-row button {
+    padding: 4px 8px;
+    min-height: 44px;
+  }
+  .port .hud {
+    padding: 0 2px;
+  }
+  .port .hud > img {
+    width: 31px;
+  }
+  .port .world-title strong {
+    font-size: 23px;
+    margin-top: 2px;
+  }
+  .port .world-title {
+    font-size: 11px;
+  }
+  .roll-fight .moves button {
+    min-height: 45px;
+    font-size: 16px;
+    padding: 4px 2px 7px;
+  }
+  .roll-fight .moves small,
+  .roll-fight .log,
+  .dice-mat small {
+    font-size: 16px;
+  }
+  .roll-fight .line,
+  .roll-fight .intent {
+    font-size: 18px;
+  }
+  .roll-fight .bar {
+    height: 7px;
+  }
+  .dice-mat {
+    padding: 6px 9px;
+    gap: 3px;
+  }
+  .hand {
+    margin: 7px 0 10px;
+    grid-template-columns: repeat(var(--count), minmax(0, 52px));
+  }
+  .vista.arena {
+    min-height: 98px;
+  }
+  .blessing {
+    font-size: 18px;
+    padding: 8px;
+  }
+  .blessing small {
+    margin-top: 1px;
+  }
+  .draft .deck {
+    gap: 1px;
+  }
+  .draft {
+    justify-content: safe center;
+  }
+}
+@media (max-height: 620px), (max-width: 355px) {
+  .port,
+  .roll-fight {
+    gap: 3px;
+  }
+  .port .purse {
+    font-size: 16px;
+    display: grid;
+    grid-template-columns: auto auto;
+    align-items: center;
+  }
+  .port .hud {
+    gap: 5px;
+  }
+  .port .hud > div.purse {
+    font-size: 16px;
+  }
+  .port .party-row button,
+  .port .loot-pick {
+    font-size: 16px;
+  }
+  .party-row img {
+    width: 21px;
+  }
+  .port .weather {
+    font-size: 16px;
+  }
+  .port .deck {
+    padding: 4px;
+  }
+  .port .heat-value small,
+  .port .loot-pick small {
+    font-size: 15px;
+  }
+  .port .sail-row button {
+    height: 44px;
+    min-height: 44px;
+  }
+  .roll-fight .vista,
+  .port .vista {
+    min-height: 80px;
+  }
+  .hand-line strong {
+    font-size: 18px;
+  }
+  .hand-line b {
+    font-size: 13px;
+  }
+  .hand {
+    grid-template-columns: repeat(var(--count), minmax(0, 44px));
+  }
+  .die-tools button {
+    font-size: 15px;
+  }
+  .roll-fight .moves,
+  .die-tools {
+    gap: 3px;
+  }
+  .roll-fight .moves button {
+    font-size: 15px;
+  }
+  .roll-fight .moves small {
+    font-size: 15px;
+  }
+  .roll-fight .log {
+    min-height: 15px;
+    font-size: 15px;
+  }
+  .dice-mat {
+    padding: 5px 7px;
+  }
+  .roll-fight .intent,
+  .roll-fight .line {
+    font-size: 16px;
+  }
+  .fight-head {
+    font-size: 17px;
+    gap: 3px;
+  }
+  .pause {
+    font-size: 15px;
+  }
+  .draft .blessing {
+    padding: 6px;
+  }
+  .draft .blessing small {
+    font-size: 16px;
+  }
+}
+@media (max-height: 520px) {
+  .draft,
+  .clear-screen {
+    justify-content: flex-start;
+  }
+}
+@media (min-width: 501px) and (max-height: 820px) {
+  .roll-fight {
+    gap: 4px;
+  }
+  .roll-fight .vista {
+    min-height: 96px;
+  }
+  .roll-fight .line,
+  .roll-fight .intent {
+    font-size: 18px;
+  }
+}
+.vista .break-goal {
+  inset: 0 auto auto 0;
+  position: absolute;
+  padding: 4px 8px;
+  background: #142043ee;
+  color: #ffe194;
+  filter: none;
+  line-height: 1;
+  box-shadow: 2px 2px #14204344;
+  border-bottom-right-radius: 4px;
+  font-size: 18px;
+}
+.vista .break-goal.met {
+  background: #084939;
+  color: #81ffd0;
+}
+@media (max-height: 660px) {
+  .vista .break-goal {
+    font-size: 15px;
+    padding: 2px 5px;
+  }
+}

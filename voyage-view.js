@@ -1,0 +1,847 @@
+import { icon, portrait, landscape, beasts } from './art.js'
+import { story } from './story.js'
+import {
+  crew,
+  activeCrew,
+  diceKit,
+  changeDie,
+  resultFace,
+  describe,
+  equip,
+  skies,
+  rules,
+  score,
+  gearRules,
+} from './dice.js'
+import {
+  stats,
+  preview,
+  intent,
+  actions,
+  gear,
+  goods,
+  labels,
+  gearPower,
+  fusionCost,
+  fuse,
+  tiers,
+  upgrade,
+  classes,
+  need,
+} from './engine.js'
+import {
+  drops,
+  unlocked,
+  level,
+  limit,
+  haul,
+  bonus,
+  heatRules,
+  petFor,
+  beginVoyage,
+  draft,
+  returnToPort,
+} from './voyage.js'
+
+const lootIcon = (id) => icon(gear[id][5])
+const name = (id) => gear[id][0]
+const pips = ['', '5', '19', '159', '1379', '13579', '134679']
+const die = (n) =>
+  '<span class="face">' +
+  Array.from(
+    pips[n],
+    (p) => '<i style="grid-area:' + (1 + Math.floor((p - 1) / 3)) + ' / ' + (1 + ((p - 1) % 3)) + '"></i>',
+  ).join('') +
+  '</span>'
+const battleArt = (s, r, extra = '') =>
+  '<div class="arena vista" style="background-image:url(' +
+  landscape(r) +
+  ')"><canvas id="monster" width="160" height="160"></canvas>' +
+  icon(s.c) +
+  activeCrew(s).map(portrait).join('') +
+  extra +
+  '</div>'
+function drawMonster(index) {
+  const c = document.querySelector('#monster')
+  function paint() {
+    if (!c?.isConnected) return
+    if (!beasts[index]) return setTimeout(paint, 120)
+    c.getContext('2d').drawImage(beasts[index], 0, 0, 160, 160)
+  }
+  paint()
+}
+const list = (xs) => xs.join('')
+const note = (text) => '<small>' + text + '</small>'
+const text = (label) => '<span>' + label + '</span>'
+const ready = (it) => it.copies >= fusionCost(it)
+const pipTrack = (step, n = 6) =>
+  '<div class="pip-track">' +
+  Array.from(
+    { length: n },
+    (_, i) => '<i class="' + (step > i ? 'past' : step === i ? 'now' : '') + '"></i>',
+  ).join('') +
+  '</div>'
+
+export function voyageView(ui) {
+  const {
+    state,
+    btn,
+    primary,
+    mini,
+    panel,
+    close,
+    ding,
+    tone,
+    save,
+    game,
+    pack,
+    tree,
+    settings,
+    shop,
+    tag,
+    bar,
+    line,
+    fight,
+    retreat,
+  } = ui
+  const label = (str, fn, css = '', aria = '') => btn(str, fn, css, aria ? 'aria-label="' + aria + '"' : '')
+  const nav = () => {
+    const s = state()
+    return (
+      '<nav>' +
+      list(
+        [
+          ['bag', 'Pack', pack],
+          ['star', s.points ? 'Skills +' : 'Skills', tree],
+          ['chest', s.items.some(ready) ? 'Forge +' : 'Forge', () => forge()],
+          ['wing', 'Crew', () => party()],
+          [
+            'map',
+            'Story',
+            () => {
+              s.sailing = false
+              close()
+            },
+          ],
+        ].map(([i, l, f]) => btn(icon(i) + l, f)),
+      ) +
+      '</nav>'
+    )
+  }
+  function go(r, h = 0) {
+    const s = state()
+    s.sailing = true
+    s.world = r
+    s.heat = h
+    close()
+  }
+  function selectWorld() {
+    const s = state()
+    panel(
+      'Worlds',
+      list(
+        story.map((a, r) => {
+          const here = unlocked(s, r),
+            rec = s.records[r]
+          return btn(
+            '<span>' +
+              (r + 1) +
+              ' • ' +
+              a.town +
+              note(
+                here
+                  ? a.boss +
+                      ' • ' +
+                      (rec.wins
+                        ? 'Best Heat ' + rec.best + ' • ' + rec.wins + ' clears'
+                        : 'Lv ' + level(s, r, 0))
+                  : 'Clear ' + story[r - 1]?.town,
+              ) +
+              '</span>' +
+              (r === s.world ? '◆' : here ? '▸' : '—'),
+            here ? () => go(r) : null,
+            'option',
+          )
+        }),
+      ),
+    )
+  }
+  function heatInfo() {
+    const s = state(),
+      r = s.world,
+      h = s.heat
+    panel(
+      'Heat ' + h,
+      tag(story[r].town + ' • Best ' + (s.records[r].best < 0 ? '—' : s.records[r].best)) +
+        '<p>Beat your record to unlock the next Heat here. Every step adds 35% XP and gold. Effects stack.</p>' +
+        list(
+          heatRules.map(
+            (rule, i) =>
+              '<div class="entry">' +
+              line('Heat ' + (i + 1), i < h ? 'Active' : limit(s, r) > i ? 'Available' : 'Locked') +
+              note(rule) +
+              '</div>',
+          ),
+        ) +
+        primary('Got it', close),
+    )
+  }
+  function lootChoice() {
+    const s = state(),
+      r = s.world
+    panel(
+      'Choose your loot',
+      note(
+        'The boss drops ' + haul(s.heat) + ' of your choice. New items go to reserve. Copies fuel fusion.',
+      ) +
+        list(
+          drops[r].map((id) => {
+            let it = s.items.find((j) => j.id === id)
+            return btn(
+              lootIcon(id) +
+                text(
+                  name(id) +
+                    note(describe(gearRules[id])) +
+                    note(it ? tiers[it.tier] + ' • ' + it.copies + ' spare' : 'Uncollected'),
+                ),
+              () => {
+                s.hunt = id
+                close()
+              },
+              'product' + (s.hunt === id ? ' selected' : ''),
+            )
+          }),
+        ),
+    )
+  }
+  function voyageHelp() {
+    panel(
+      'Dice Voyages',
+      tag('Win six battles') +
+        '<p>Take down the guardian to reach the next world. Win fights to gain dice, pick temporary powers and meet companions. Your life carries over between fights.</p>' +
+        tag('Keep the haul') +
+        '<p>Your skills, crew, loot and levels stay with you in Story and Voyages. You can retry every fight. Leaving a voyage only ends its temporary powers.</p>' +
+        tag('Hunt gear') +
+        '<p>Pick your boss loot. Use copies in the Forge to fuse stronger gear. Pack it to change your dice. Two gear links grant another edit.</p>' +
+        primary('How dice work', () => guide(voyageHelp)),
+    )
+  }
+  function port() {
+    const s = state(),
+      r = s.world,
+      a = story[r],
+      h = s.heat,
+      record = s.records[r],
+      allowed = unlocked(s, r)
+    if (!drops[r].includes(s.hunt)) s.hunt = drops[r][0]
+    const slot = (i) => {
+      const id = s.party[i]
+      return label(
+        id == null ? '+ ' + text('Crew ' + (i + 1)) : portrait(id) + crew[id].name,
+        () => party(Math.min(s.party.length, i)),
+        'slot',
+        'Crew slot ' + (i + 1),
+      )
+    }
+    const can = limit(s, r)
+    const prize = petFor(r)
+    const friend = [prize, r].find((id) => id !== null && !s.roster.includes(id))
+    game.innerHTML =
+      '<section class="console port">' +
+      '<div class="hud">' +
+      icon(s.c) +
+      '<div><strong>' +
+      classes[s.c][0] +
+      ' <b>Lv ' +
+      s.lv +
+      '</b></strong>' +
+      bar(s.xp, need(s), 'xp') +
+      '</div><div class="purse">' +
+      icon('crown') +
+      s.gold +
+      ' ' +
+      icon('gem') +
+      s.gems +
+      '</div>' +
+      mini('settings', 'Settings', settings) +
+      '</div>' +
+      '<div class="world-top">' +
+      label('‹', r ? () => go(r - 1) : null, 'turn-page', 'Previous world') +
+      label(
+        text('WORLD 0' + (r + 1) + ' / 08<strong>' + a.town + ' ▾</strong>'),
+        selectWorld,
+        'world-title',
+        'Worlds',
+      ) +
+      label('›', r < 7 ? () => go(r + 1) : null, 'turn-page', 'Next world') +
+      '</div>' +
+      battleArt(
+        s,
+        r,
+        '<div class="boss-label">' +
+          (record.wins ? '★ ' : '') +
+          a.boss +
+          ' · Lv ' +
+          (level(s, r, h) + 2) +
+          '</div>',
+      ) +
+      '<div class="weather">' +
+      icon('star') +
+      text('<b>' + skies[r][0] + '</b> • ' + rules[skies[r][1]][1]) +
+      '</div>' +
+      '<div class="deck">' +
+      '<div class="heat-row">' +
+      label('−', h ? () => go(r, h - 1) : null, '', 'Lower Heat') +
+      btn(
+        text(
+          'Heat ' +
+            h +
+            ' <b>?</b>' +
+            note(
+              !can
+                ? 'Unlock after first clear'
+                : Math.round(100 * bonus(h)) + '% XP & gold • Best ' + record.best,
+            ),
+        ),
+        heatInfo,
+        'heat-value',
+      ) +
+      label('+', h < can ? () => go(r, h + 1) : null, '', 'Raise Heat') +
+      '</div>' +
+      label(
+        lootIcon(s.hunt) + text('Boss loot' + note(name(s.hunt) + ' ×' + haul(h))) + '<b>Change ›</b>',
+        lootChoice,
+        'loot-pick',
+        'Choose boss loot',
+      ) +
+      '</div>' +
+      '<div class="party-row">' +
+      slot(0) +
+      slot(1) +
+      '</div>' +
+      '<div class="sail-row">' +
+      primary(
+        allowed ? icon('die') + 'Start voyage' : 'Clear ' + story[r - 1]?.town,
+        allowed
+          ? () => {
+              if (beginVoyage(s, r, h, s.hunt)) close()
+            }
+          : null,
+      ) +
+      label('?', voyageHelp, 'square', 'Voyage guide') +
+      '</div>' +
+      note(
+        allowed
+          ? '6 battles' +
+              (friend != null
+                ? ' • Recruit ' + crew[friend].name
+                : record.wins
+                  ? ' • ' + record.wins + ' clears'
+                  : ' • ' + a.travel)
+          : 'Win the previous voyage to unlock',
+      ) +
+      nav() +
+      '</section>'
+    drawMonster(8 + r)
+    save()
+  }
+  function party(slot) {
+    const s = state(),
+      equipped = s.party
+    const pick = (id) => {
+      if (equip(s, id, slot)) {
+        save()
+        ding()
+        party()
+      }
+    }
+    const info = (id) =>
+      note(describe(crew[id].rule)) + (id < 8 ? note(story[id].skill + ' • ' + story[id].effect) : '')
+    panel(
+      'Crew • ' + equipped.length + '/2',
+      note(
+        slot == null
+          ? 'Tap a slot to swap. Hero arts share a cooldown. All dice effects stack.'
+          : 'Choose a recruit for slot ' + (slot + 1) + '.',
+      ) +
+        '<div class="party-row">' +
+        [0, 1]
+          .map((i) =>
+            btn(
+              equipped[i] == null ? '+ Slot ' + (i + 1) : portrait(equipped[i]) + crew[equipped[i]].name,
+              () => party(Math.min(equipped.length, i)),
+              slot === i ? 'selected' : '',
+            ),
+          )
+          .join('') +
+        '</div>' +
+        (slot != null && equipped[slot] != null
+          ? btn('Remove ' + crew[equipped[slot]].name, () => pick(null))
+          : '') +
+        tag('Recruits • ' + s.roster.length + '/12') +
+        list(
+          [...s.roster, ...crew.map((a, i) => i).filter((id) => !s.roster.includes(id))].map((id) => {
+            const a = crew[id],
+              owned = s.roster.includes(id),
+              aboard = equipped.includes(id)
+            const desc = owned
+              ? info(id)
+              : note(
+                  (id < 8 ? 'Clear ' : 'Win fight 1 in ') +
+                    story[a.r].town +
+                    (id < 8 ? ' or meet in Story.' : '.'),
+                )
+            const html =
+              portrait(id) + text(a.name + ' • ' + (id >= 8 ? 'Pet' : 'Hero') + (aboard ? ' ✓' : '') + desc)
+            return owned
+              ? btn(
+                  html,
+                  () => {
+                    if (aboard) return party(equipped.indexOf(id))
+                    if (slot == null && equipped.length === 2)
+                      return panel(
+                        'Replace whom?',
+                        tag(a.name) +
+                          info(id) +
+                          list(
+                            equipped.map((other, i) =>
+                              btn('Replace ' + crew[other].name, () => {
+                                slot = i
+                                pick(id)
+                              }),
+                            ),
+                          ),
+                        () => party(),
+                      )
+                    slot ??= equipped.length
+                    pick(id)
+                  },
+                  'product recruit' + (aboard ? ' selected' : ''),
+                )
+              : '<div class="recruit locked">' + html + '</div>'
+          }),
+        ),
+    )
+  }
+  function forge(chosen) {
+    const s = state(),
+      it = chosen || s.items.find(ready) || s.items[0]
+    const id = it.id,
+      cost = fusionCost(it),
+      enough = ready(it)
+    const apply = (fn) => {
+      if (fn(s, it)) {
+        save()
+        ding()
+        forge(it)
+      }
+    }
+    const other = goods.filter((k) => !s.items.some((i) => i.id === k))
+    panel(
+      'Forge • ' + s.items.length + '/' + goods.length,
+      '<div class="forge-title">' +
+        lootIcon(id) +
+        text(name(id) + ' +' + it.lv + note(tiers[it.tier] + ' • ' + (it.x < 0 ? 'Reserve' : 'Packed'))) +
+        '<b>' +
+        icon('gem') +
+        s.gems +
+        '</b></div>' +
+        line('Base ' + labels[gear[id][2]], '+' + gearPower(it)) +
+        note(describe(gearRules[id])) +
+        (cost
+          ? line('Spare copies', it.copies + ' / ' + cost) +
+            bar(it.copies, cost, 'xp') +
+            primary(
+              'Fuse • ' + tiers[it.tier + 1] + ' +' + gearPower({ ...it, tier: it.tier + 1 }),
+              enough ? () => apply(fuse) : null,
+            )
+          : tag('Mythic • Future copies give gems')) +
+        btn(
+          it.lv >= 5 ? 'Gem level max' : icon('gem') + 'Upgrade • ' + (it.lv + 1) + ' gems',
+          it.lv < 5 && s.gems > it.lv ? () => apply(upgrade) : null,
+        ) +
+        note(
+          'Fusion uses only spare copies. Each rank adds 75% of base stats and +3% to the dice multiplier while packed.',
+        ) +
+        tag('Collection • + means ready') +
+        '<div class="tray forge-tray">' +
+        list(
+          s.items.map((j) =>
+            label(
+              lootIcon(j.id) + (ready(j) ? '<b>+</b>' : ''),
+              () => forge(j),
+              it === j ? 'selected' : '',
+              name(j.id),
+            ),
+          ),
+        ) +
+        '</div>' +
+        (other.length
+          ? tag('Uncollected') +
+            list(
+              other.map((k) =>
+                line(lootIcon(k) + ' ' + name(k), story[drops.findIndex((pool) => pool.includes(k))].town),
+              ),
+            )
+          : '') +
+        (!s.voyage ? btn('Visit outfitter', shop) : ''),
+    )
+  }
+  function guide(back = close) {
+    const s = state(),
+      t = stats(s),
+      kit = diceKit(s, t)
+    panel(
+      'Dice guide',
+      tag('Tap a die, then edit or reroll') +
+        '<p>Build the best hand before acting. Rerolls and edits refill every turn. Dice affect every attack and spell. The damage on each button includes critical hits and Shell.</p>' +
+        tag('Break a boss') +
+        note(
+          'Match the goal over the arena for +1.00 to your multiplier and 50 extra points of block, capped at 90%. At half life the goal changes.',
+        ) +
+        tag('Best hand wins') +
+        note(
+          'Start at 38% damage. Each pip adds 5 percentage points. Only the best hand bonus counts. Passive effects stack.',
+        ) +
+        list(
+          [
+            ['Pair', 25],
+            ['Two pair', 55],
+            ['Triple', 80],
+            ['Straight of 3, 4, 5 or 6', '45 / 90 / 135 / 180'],
+            ['Full house', 135],
+            ['4, 5 or 6 alike', '170 / 270 / 400'],
+          ].map(([a, b]) => line(a, '+' + b + '%')),
+        ) +
+        tag('Your build') +
+        line('Rerolls • Edits', kit.rolls + ' • ' + kit.changes) +
+        note(
+          kit.links +
+            ' links • +5% each. Two links add an edit. Repeated edit abilities grant another use. ' +
+            kit.stars +
+            ' fusion ranks • +3% each.',
+        ) +
+        list(
+          kit.sources.map(
+            ([key, source]) =>
+              '<div class="entry"><b>' +
+              (gear[source]?.[0] || source) +
+              '</b>' +
+              note(describe(key)) +
+              '</div>',
+          ),
+        ) +
+        (s.voyage?.heat ? tag('Heat ' + s.heat) + heatRules.slice(0, s.heat).map(note).join('') : '') +
+        primary('Got it', back),
+      back,
+    )
+  }
+  function stageMenu() {
+    const s = state(),
+      v = s.voyage
+    panel(
+      'Voyage • ' + (v.stage + 1) + '/6',
+      tag(story[v.r].town + ' • Heat ' + v.heat) +
+        note('Your progress saves after every action.') +
+        primary('Resume fight', close) +
+        btn('Dice guide', () => guide(stageMenu)) +
+        btn('Save & return to title', ui.home) +
+        btn('End voyage', leave),
+      close,
+    )
+  }
+  function leave() {
+    panel(
+      'End voyage?',
+      note('Keep all loot and recruits. Temporary powers and battle progress will be lost.') +
+        btn('Keep sailing', close) +
+        btn('Return to port', () => {
+          returnToPort(state())
+          close()
+        }),
+    )
+  }
+  function stageWin() {
+    const s = state(),
+      v = s.voyage,
+      { enemy, xp, gold, gems, tonic, extra, ding: lv, damage, first } = v.report
+    if (v.stage === 6) {
+      const r = v.r
+      const back = () => {
+        returnToPort(s)
+        close()
+      }
+      const next = () => {
+        returnToPort(s)
+        go(r + 1)
+      }
+      game.innerHTML =
+        '<section class="console clear-screen"><div class="win-heading">' +
+        icon('crown') +
+        'World ' +
+        (r + 1) +
+        ' clear!</div>' +
+        battleArt(s, r) +
+        '<strong>' +
+        story[r].town +
+        ' • Heat ' +
+        v.heat +
+        '</strong>' +
+        note(enemy + ' defeated • ' + damage + ' damage') +
+        (first && r < 7
+          ? tag(story[r + 1].town + ' unlocked')
+          : tag(r === 7 ? 'All eight horizons reached' : 'Best Heat ' + s.records[r].best)) +
+        '<div class="deck">' +
+        line('Voyage XP', '+' + v.xp) +
+        line('Gold • Gems', v.gold + ' • ' + v.gems) +
+        '<div class="haul">' +
+        list(
+          [...new Set(v.loot)].map((id) => text(lootIcon(id) + ' ×' + v.loot.filter((k) => k === id).length)),
+        ) +
+        '</div></div>' +
+        note(
+          v.recruits.map((id) => crew[id].name).join(' & ') +
+            (v.recruits.length ? ' recruited • ' : '') +
+            s.points +
+            ' unspent skill points',
+        ) +
+        (r < 7 ? primary('Next • ' + story[r + 1].town, next) : '') +
+        btn('Return to port', back) +
+        '</section>'
+      drawMonster(r + 8)
+      return
+    }
+    const symbol = ['star', 'gem', 'wing']
+    const choice = (key, i) =>
+      btn(
+        icon(symbol[i]) + text(rules[key][0] + note(rules[key][1])) + '<b>›</b>',
+        () => {
+          if (draft(s, key)) {
+            tone(84, 0.15)
+            close()
+          }
+        },
+        'blessing pick' + i,
+        'data-power="' + key + '"',
+      )
+    game.innerHTML =
+      '<section class="console draft">' +
+      '<div class="win-heading">' +
+      icon('star') +
+      'Victory!' +
+      icon('star') +
+      '</div>' +
+      pipTrack(v.stage) +
+      note(enemy + ' • ' + damage + ' damage') +
+      '<div class="deck">' +
+      line(
+        '+' + xp + ' XP',
+        '+' + gold + ' gold' + (gems ? ' • ' + gems + ' gems' : '') + (tonic ? ' • ' + tonic + ' tonic' : ''),
+      ) +
+      (lv ? note(lv) : '') +
+      list(extra.map((x) => '<b>' + x + '</b>')) +
+      '</div>' +
+      '<div><strong>Pick a power</strong>' +
+      note('Lasts until the end of this voyage') +
+      '</div>' +
+      '<div class="blessings">' +
+      list(v.choices.map(choice)) +
+      '</div>' +
+      '<b>Next • ' +
+      (v.stage === 5 ? story[v.r].boss : 'Fight ' + (v.stage + 1) + ' / 6') +
+      ([2, 4].includes(v.stage) ? ' • +1 die' : '') +
+      '</b>' +
+      '<div class="prep">' +
+      btn(icon('bag') + 'Pack', pack) +
+      btn('Skills' + (s.points ? ' +' : ''), tree) +
+      btn('Forge', () => forge()) +
+      btn('Crew', () => party()) +
+      '</div>' +
+      btn('End voyage', leave, 'flee') +
+      '</section>'
+  }
+  function battle(animate = 'deal') {
+    const s = state(),
+      v = s.voyage,
+      b = s.battle,
+      r = v?.r ?? s.r,
+      t = stats(s),
+      kit = diceKit(s, t)
+    const e = intent(s),
+      hand = score(s, t),
+      skills = actions(s)
+    function mutate(key) {
+      if (!changeDie(s, t, key)) return
+      tone(key === 'reroll' ? 63 : 79, 0.12)
+      save()
+      ui.hide()
+      battle('change')
+    }
+    function edit(key, verbose = false) {
+      const n = resultFace(b, key),
+        ok = b.edits && n !== b.dice[b.selected]
+      return label(
+        text(
+          rules[key][0] +
+            ' ' +
+            (ok ? '› ' + n + (key === 'split' ? '+3' : '') : '') +
+            (verbose ? note(rules[key][1]) : ''),
+        ),
+        ok ? () => mutate(key) : null,
+        verbose ? 'product' : 'alter',
+        rules[key][0],
+      )
+    }
+    function toolbox() {
+      panel(
+        'Edit die ' + (b.selected + 1),
+        tag('Face ' + b.dice[b.selected] + ' • ' + b.edits + ' edits left') +
+          list(kit.edits.map((key) => edit(key, true))),
+      )
+    }
+    const more = () =>
+      panel(
+        'Arts & tonics',
+        tag(b.fp + '/' + t.fp + ' focus') +
+          list(skills.slice(3).map((a) => action(a, true))) +
+          note('Heroes share a cooldown. Use Guard to refill focus.'),
+      )
+    function action([key, l, cost, desc, id], full = false) {
+      const result = preview(s, key)
+      const caption = full
+        ? (id != null ? crew[id].name + ' • ' : '') +
+          desc +
+          (result?.damage ? ' • ' + result.damage + ' dmg' : '')
+        : key === 'guard'
+          ? (result?.taken === 0 ? 'Block all' : 'Take ' + result?.taken) +
+            ' • +' +
+            (3 + (t.recharge || 0)) +
+            ' FP'
+          : (result ? result.damage + ' dmg' : 'Need ' + cost + ' FP') +
+            (key === 'attack' ? ' • +' + (t.quick ? 2 : 1) + ' FP' : '')
+      return label(
+        text(l + (cost ? ' · ' + cost + ' FP' : '') + note(caption)),
+        result
+          ? () => {
+              ui.hide()
+              fight(key)
+            }
+          : null,
+        key === 'attack' ? 'primary' : key === 'class' ? 'art-btn' : '',
+        '',
+      )
+    }
+    const incoming = Math.round(e.damage * (1 - hand.block / 100))
+    const extras = [
+      hand.block ? 'Block ' + hand.block + '%' : '',
+      hand.heal ? 'Heal ' + hand.heal + '%' : '',
+      hand.focus ? '+' + hand.focus + ' FP' : '',
+    ].filter(Boolean)
+    const handInfo =
+      hand.sum + ' pips' + (extras.length ? ' • ' + extras.join(' • ') : ' • Tap a die to edit')
+    const handDice = b.dice.map((n, i) =>
+      label(
+        die(n),
+        () => {
+          b.selected = i
+          save()
+          battle('')
+        },
+        'cube' +
+          (i === b.selected ? ' focus-die' : '') +
+          (hand.counts[n] > 1 ? ' match' : '') +
+          (animate === 'deal' || (animate === 'change' && i === b.selected) ? ' tumble' : ''),
+        'Die ' + (i + 1) + ', face ' + n,
+      ),
+    )
+    const showAll = kit.edits.length <= 2
+    const tools = kit.edits.length
+      ? list(kit.edits.slice(0, showAll ? 2 : 1).map((key) => edit(key))) +
+        (showAll ? '' : btn('More +' + (kit.edits.length - 1), toolbox))
+      : ''
+    const status = v
+      ? 'Fight ' + (v.stage + 1) + '/6'
+      : b.kind === 'boss'
+        ? 'Boss'
+        : b.kind === 'elite'
+          ? 'Elite'
+          : 'Wild'
+    game.innerHTML =
+      '<section class="console fight roll-fight">' +
+      '<div class="fight-head">' +
+      (v
+        ? label('Ⅱ', stageMenu, 'pause', 'Pause')
+        : btn(b.kind === 'wild' ? 'Flee' : 'Withdraw', retreat, 'pause')) +
+      '<div>' +
+      text(status + ' • ' + story[r].town + (v?.heat ? ' • H' + v.heat : '')) +
+      (v ? pipTrack(v.stage) : '') +
+      '</div>' +
+      label('?', () => guide(), 'pause', 'Dice guide') +
+      '</div>' +
+      '<div class="enemy-life">' +
+      line(b.name + (b.kind === 'boss' && b.hp <= b.max / 2 ? ' • Fury' : ''), b.hp + '/' + b.max) +
+      bar(b.hp, b.max, 'enemy') +
+      '</div>' +
+      battleArt(
+        s,
+        r,
+        hand.goal
+          ? '<div class="break-goal ' +
+              (hand.goal.met ? 'met' : '') +
+              '">' +
+              (hand.goal.met ? 'Break! +1.00 • Block +50%' : 'Break • ' + hand.goal.label) +
+              '</div>'
+          : '',
+      ) +
+      '<div class="intent">' +
+      e.name +
+      ' • ' +
+      incoming +
+      ' incoming</div>' +
+      '<div class="player-life">' +
+      line(
+        icon('heart') + s.hp + '/' + t.hp + '　' + icon('gem') + b.fp + '/' + t.fp + ' FP',
+        (b.charge ? '★ ' : '') + 'Turn ' + (b.turn + 1),
+      ) +
+      bar(s.hp, t.hp) +
+      '</div>' +
+      '<div class="log">' +
+      b.log +
+      '</div>' +
+      '<div class="dice-mat"><div class="hand-line"><strong>' +
+      hand.name +
+      '</strong><b>×' +
+      (hand.power / 100).toFixed(2) +
+      '</b></div>' +
+      note(handInfo) +
+      '<div class="hand" style="--count:' +
+      b.dice.length +
+      '">' +
+      list(handDice) +
+      '</div>' +
+      '<div class="die-tools">' +
+      label('Reroll ×' + b.rerolls, b.rerolls ? () => mutate('reroll') : null, 'reroll', 'Reroll') +
+      tools +
+      '</div>' +
+      note(
+        kit.edits.length
+          ? 'Die ' +
+              (b.selected + 1) +
+              ' selected • ' +
+              b.edits +
+              ' edit' +
+              (b.edits === 1 ? '' : 's') +
+              ' left'
+          : 'Pack gear to unlock die edits',
+      ) +
+      '</div>' +
+      '<div class="moves">' +
+      action(skills[0]) +
+      action(skills[2]) +
+      action(skills[1]) +
+      btn(text('Arts & tonics' + note('Magic • Crew • ×' + s.pots)), more) +
+      '</div></section>'
+    drawMonster(b.sprite)
+  }
+  return { port, party, forge, battle, stageWin }
+}

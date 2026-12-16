@@ -1,3 +1,4 @@
+import { pathRules, describe } from './dice.js'
 // The full constellation and the phone's branch maps use the same graph.
 export const branches = ['Strength', 'Magic', 'Insight', 'Fortitude', 'Vitality', 'Luck']
 export const colors = ['#ff9076', '#bd9bff', '#52e0ff', '#73aaff', '#75eba9', '#ffcd59']
@@ -420,7 +421,8 @@ function pathId(i, j, k) {
 function add(meta, [name, stat, value]) {
   const [symbol, desc] = custom[stat] || traits[stat]
   const info = custom[stat] ? desc : '+' + value + (desc.startsWith('%') ? '' : ' ') + desc.trimStart()
-  nodes.push({ symbol, ...meta, name, stat, value: value ?? 1, info })
+  const dice = meta.kind === 'path' ? ' • ' + describe(pathRules[meta.track]) : ''
+  nodes.push({ symbol, ...meta, name, stat, value: value ?? 1, info: info + dice })
 }
 for (let i = 0; i < 6; i++) {
   const root = i + '-1'
@@ -512,9 +514,11 @@ export function refund(s, node) {
   return true
 }
 export function applySkills(s, t) {
+  t.paths = []
   for (const id of s.perks) {
     const n = byId.get(id)
     if (!n) continue
+    if (n.kind === 'path') t.paths.push(n.track)
     if (n.kind === 'bond') t.bond[n.i]++
     else t[n.stat] = (t[n.stat] || 0) + n.value
   }
