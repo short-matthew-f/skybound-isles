@@ -1,3 +1,5 @@
+import { applySkills } from './skills.js'
+export { branches, nodes, bonds } from './skills.js'
 import { region, zone, mark } from './world.js'
 import { story } from './story.js'
 export const classes = [
@@ -114,59 +116,6 @@ export function newGame(c) {
   s.hp = stats(s).hp
   return s
 }
-export const branches = ['Strength', 'Magic', 'Insight', 'Fortitude', 'Vitality', 'Luck']
-export const attrs = ['atk', 'mag', 'fp', 'def', 'hp', 'crit']
-export const bonds = [
-  ['Spellblade', 'After a spell, charge your next hit'],
-  ['Wellspring', 'Spells restore life'],
-  ['Aegis', 'Guard also restores life'],
-  ['Ironroot', 'Take less damage below half life'],
-  ['Phoenix', 'Survive one fatal blow per battle'],
-  ['Ambush', 'Gain extra damage on critical hits'],
-]
-export const nodes = []
-for (let i = 0; i < 6; i++) {
-  for (let d = 1; d <= 6; d++) {
-    const amount = [
-      [2, 3, 4, 5, 7, 10],
-      [3, 4, 5, 6, 9, 12],
-      [1, 1, 1, 2, 2, 3],
-      [1, 1, 2, 2, 3, 4],
-      [8, 12, 16, 20, 28, 40],
-      [3, 4, 5, 6, 7, 8],
-    ][i][d - 1]
-    nodes.push({
-      id: i + '-' + d,
-      i,
-      d,
-      amount,
-      name: branches[i] + ' ' + d,
-      info: '+' + amount + ' ' + labels[attrs[i]],
-      req: d === 1 ? [] : [i + '-' + (d - 1)],
-    })
-    if (d % 2 === 0)
-      nodes.push({
-        id: 'b' + i + '-' + d,
-        i,
-        d,
-        bond: true,
-        name: bonds[i][0] + ' ' + d / 2,
-        info:
-          bonds[i][1] +
-          ' • ' +
-          [
-            [25, 50, 75],
-            [5, 10, 15],
-            [8, 14, 20],
-            [20, 35, 50],
-            [15, 35, 60],
-            [30, 60, 90],
-          ][i][d / 2 - 1] +
-          '%',
-        req: [i + '-' + d, ((i + 1) % 6) + '-' + d, ...(d > 2 ? ['b' + i + '-' + (d - 2)] : [])],
-      })
-  }
-}
 export function stats(s) {
   let l = s.lv,
     c = s.c,
@@ -181,24 +130,29 @@ export function stats(s) {
       links: {},
       bonus: {},
     }
-  for (const n of nodes)
-    if (s.perks.includes(n.id)) {
-      if (n.bond) t.bond[n.i]++
-      else t[attrs[n.i]] += n.amount
+  applySkills(s, t)
+  t.drain = (t.drain || 0) / 100
+  const [w, h] = bagSizes[s.bag]
+  function adjacent(x, y, a, b) {
+    let dx = Math.abs(x - a),
+      dy = Math.abs(y - b)
+    if (t.seams) {
+      dx = Math.min(dx, w - dx)
+      dy = Math.min(dy, h - dy)
     }
+    return t.corners ? Math.max(dx, dy) === 1 : dx + dy === 1
+  }
   for (let it of s.items.filter((it) => it.x >= 0)) {
     let id = it.id,
       p = cells(it),
       [, , k, n] = gear[id]
     t[id] = true
     const hot = specials(s).some(([x, y]) => p.some(([a, b]) => x === a && y === b))
-    t[k] += t.bonus[id] = Math.ceil(n * (1 + it.lv * 0.5 + (hot ? 0.5 : 0)))
+    t[k] += t.bonus[id] = Math.ceil(n * (1 + it.lv * 0.5 + (hot ? 0.5 + (t.hot || 0) / 100 : 0)))
     const link = (other, key, num) => {
       if (
         s.items.some(
-          (j) =>
-            j.id === other &&
-            cells(j).some(([a, b]) => p.some(([x, y]) => Math.abs(x - a) + Math.abs(y - b) === 1)),
+          (j) => j.id === other && cells(j).some(([a, b]) => p.some(([x, y]) => adjacent(x, y, a, b))),
         )
       ) {
         t.links[id] = other
@@ -216,6 +170,10 @@ export function stats(s) {
     if (id === 'wing') link('lamp', 'mag', 10)
     if (id === 'crown') link('ring', 'def', 7)
   }
+  const links = Object.keys(t.links).length
+  t.linkDamage = links * (t.link || 0)
+  if (t.weave) t.def += links * t.weave
+  if (t.edge && t.links.blade) t.atk += Math.ceil(t.def * 0.15)
   return t
 }
 export const need = (s) => 108 + s.lv * 20
@@ -297,6 +255,8 @@ export function intent(s) {
   const raw = (7 + b.l * 1.82) * (boss ? 1.22 : b.kind === 'elite' ? 1.13 : 1) * (p ? 1.12 : 1)
   let damage = Math.ceil(Math.max(raw * 0.37, raw - t.def) * [1, 2.1, 0.55, 0.8, 2.65][i])
   if (s.hp < t.hp / 2) damage = Math.ceil(damage * (1 - [0, 0.2, 0.35, 0.5][t.bond[3]]))
+  if ((i === 1 || i === 4) && t.ward) damage = Math.ceil(damage * (1 - Math.min(0.85, t.ward / 100)))
+  if (t.shell && !b.firstHit) damage = Math.ceil(damage / 2)
   const special = [
     'Steals focus',
     'Drains life',
@@ -307,13 +267,14 @@ export function intent(s) {
     'Drains life',
     'Night drain',
   ][s.r]
+  const shielded = i === 2 && !b.break && (t.pierce || 0) < 100
   return {
     i,
     damage,
     name: [
       'Strike',
       'Crush',
-      'Shell • half physical',
+      shielded ? 'Shell • −' + Math.round((100 - (t.pierce || 0)) / 2) + '% physical' : 'Shell broken',
       'Siphon • steals 2 FP',
       [
         'Beacon flare',
@@ -335,12 +296,17 @@ export function actions(s) {
     a = story[s.r],
     b = s.battle
   let list = [
-    ['attack', 'Attack', 0, '+1 FP'],
-    ['guard', 'Guard', 0, '−80% hit • +3 FP'],
-    ['class', classes[s.c][2], 3, classes[s.c][3]],
-    ['pot', 'Tonic ×' + s.pots, 0, 'Heal 65%'],
+    ['attack', 'Attack', 0, t.quick ? '+2 FP' : '+1 FP'],
+    ['guard', 'Guard', 0, (t.bastion ? 'Block' : '−80% hit') + ' • +' + (3 + (t.recharge || 0)) + ' FP'],
+    ['class', classes[s.c][2], t.tutor ? 2 : 3, classes[s.c][3]],
+    [
+      'pot',
+      'Tonic ×' + s.pots,
+      0,
+      t.remedyPlus && !b.usedTonic ? 'Free • Heal 65%' : t.tonic ? 'Heal 65% + FP' : 'Heal 65%',
+    ],
   ]
-  if (t.stone) list.push(['bolt', 'Bolt', 2, '2× magic'])
+  if (t.stone) list.push(['bolt', 'Bolt', t.spark && !b.usedBolt ? 0 : 2, '2× magic'])
   if (t.bud) list.push(['heal', 'Bloomlight', 3, 'Heal 40%'])
   if (t.frost) list.push(['ice', 'Frost', 4, 'Magic + stun'])
   if (t.wave) list.push(['wave', 'Tsunami', 4, '3× magic'])
@@ -351,7 +317,14 @@ export function turn(s, k, rand = Math.random) {
   const b = s.battle,
     t = stats(s),
     a = actions(s).find((q) => q[0] === k)
-  if (!a || a[2] > b.fp || (k === 'pot' && !s.pots) || (k === 'guest' && b.cd) || s.hp <= 0 || b.hp <= 0)
+  if (
+    !a ||
+    a[2] > b.fp ||
+    (k === 'pot' && !s.pots && !(t.remedyPlus && !b.usedTonic)) ||
+    (k === 'guest' && b.cd) ||
+    s.hp <= 0 ||
+    b.hp <= 0
+  )
     return
   const e = intent(s)
   let dmg = 0,
@@ -360,18 +333,25 @@ export function turn(s, k, rand = Math.random) {
     spell = false,
     stun = false,
     charge = 0
+  const focused = b.fp === t.fp
   b.fp -= a[2]
   if (k === 'attack') {
-    dmg = t.atk
-    b.fp++
+    dmg = t.atk + (t.stand ? t.def / 2 : 0) + (t.echo && b.lastSpell ? t.mag / 2 : 0)
+    b.swings = (b.swings || 0) + 1
+    if (t.second && b.swings % 3 === 0) dmg *= 2
+    b.fp += t.quick ? 2 : 1
   }
   if (k === 'guard') {
-    guard = 0.8
+    guard = t.bastion ? 1 : 0.8
+    dmg = (t.atk * (t.counter || 0)) / 100 + (t.mirror ? e.damage / 2 : 0)
     b.fp += 3 + (t.recharge || 0)
-    heal = [0, 0.08, 0.14, 0.2][t.bond[2]]
+    heal = [0, 0.08, 0.14, 0.2][t.bond[2]] + (t.bloom && t.bud ? 0.08 : 0)
   }
   if (k === 'pot') {
-    s.pots--
+    if (!t.remedyPlus || b.usedTonic) s.pots--
+    b.usedTonic = true
+    if (t.tonic) b.fp = t.fp
+    if (t.rally) charge = 0.6
     heal = 0.65
   }
   if (k === 'class') {
@@ -384,13 +364,15 @@ export function turn(s, k, rand = Math.random) {
     spell = true
     dmg = t.mag * { bolt: 2, ice: 1.55, wave: 3 }[k]
     stun = k === 'ice'
+    if (k === 'bolt') b.usedBolt = true
   }
   if (k === 'heal') {
     heal = 0.4
     spell = true
   }
   if (k === 'guest') {
-    b.cd = zone(s).bond ? 4 : 5
+    b.cd = (zone(s).bond ? 4 : 5) - (t.chorus ? 1 : 0)
+    if (t.script) b.fp += 2
     dmg = [t.mag, t.mag * 2.25, t.mag, t.atk * 3, 0, t.atk, t.mag * 3, t.atk * 2][s.r]
     heal = [0.3, 0, 0, 0, 0.45, 0, 0, 0.35][s.r]
     spell = [0, 1, 2, 6].includes(s.r)
@@ -399,22 +381,53 @@ export function turn(s, k, rand = Math.random) {
     if (s.r === 4) b.fp = t.fp
     if (s.r === 5) charge = 1
   }
-  let crit = dmg && rand() < t.crit / 100
-  if (e.i === 2 && !spell && !b.break) dmg *= 0.5
+  // Damage bonuses stack additively. Conditional effects check the pre-hit state.
+  const full = b.hp === b.max
+  const bonus =
+    t.linkDamage +
+    (full ? t.open || 0 : 0) +
+    (focused ? t.surge || 0 : 0) +
+    (s.hp < t.hp / 2 ? t.rage || 0 : 0) +
+    (b.hp < b.max / 3 ? t.finish || 0 : 0) +
+    (k === 'attack' ? t.strike || 0 : k === 'class' ? t.arts || 0 : k === 'guest' ? t.guest || 0 : 0) +
+    (spell ? t.cast || 0 : 0)
+  dmg *= 1 + bonus / 100
+  if (spell && dmg && b.frostfire) {
+    dmg *= 1.6
+    b.frostfire = false
+  }
+  if (stun && t.frostfire) b.frostfire = true
+  b.lastSpell = spell
+  if (dmg) b.hits = (b.hits || 0) + 1
+  const crit =
+    dmg && ((t.comet && full) || (t.keen && b.hits % 4 === 0) || rand() < (t.crit + (b.luck || 0)) / 100)
+  if (t.steady && dmg) b.luck = crit ? 0 : (b.luck || 0) + 15
+  if (e.i === 2 && !spell && !b.break && k !== 'guard') dmg *= 0.5 + Math.min(100, t.pierce || 0) / 200
+  if (t.shatter && k === 'attack') b.break = 3
   if (dmg) {
     dmg *= 1 + b.charge
     b.charge = 0
   }
-  if (crit) dmg *= 1.65 + t.bond[5] * 0.3
+  if (crit) {
+    dmg *= 1.65 + t.bond[5] * 0.3 + (t.critPower || 0) / 100
+    if (t.gambler) b.fp += 2
+    if (t.leech) heal += 0.08
+  }
   dmg = Math.round(dmg * (0.94 + rand() * 0.12))
   if (spell) {
+    if (t.shieldSpell && t.shield) guard = Math.max(0.25, guard)
     heal += t.bond[1] * 0.05
     charge = Math.max(charge, t.bond[0] * 0.25)
   }
   b.charge = Math.max(b.charge, charge)
-  let life = Math.ceil(heal * t.hp + dmg * ((t.drain || 0) + (k === 'class' && s.c === 2 ? 0.5 : 0)))
+  if (t.meditate && (b.turn + 1) % 3 === 0) b.fp++
+  if (t.renewal && s.hp < t.hp / 2) heal += 0.04
+  let life = Math.ceil(
+    (heal * t.hp + dmg * (t.drain + (k === 'class' && s.c === 2 ? 0.5 : 0))) * (1 + (t.remedy || 0) / 100),
+  )
   b.hp = Math.max(0, b.hp - dmg)
   const hit = b.hp && !stun ? Math.round(e.damage * (1 - guard)) : 0
+  if (hit) b.firstHit = true
   if (e.i === 3 && hit && !guard) b.fp -= 2
   if (e.i === 4 && hit && !guard) {
     if ([0, 4, 7].includes(s.r)) b.fp = 0
@@ -448,11 +461,22 @@ export function reward(s, rand = Math.random) {
     multi = b.kind === 'wild' ? 1 : b.kind === 'elite' ? 2 : 4
   let xp = Math.round((13 + 1.32 * b.l) * multi),
     gold = (4 + Math.floor(b.l / 3)) * multi
+  const t = stats(s)
+  if (t.fortune) gold = Math.ceil(gold * (1 + t.fortune / 100))
   s.gold += gold
   s.wins++
   z.kills++
   if (multi > 1) mark(s, b.kind, b.id)
   let extra = []
+  if (t.finds && rand() < t.finds / 100) {
+    s.gems++
+    extra.push('Bonus gem')
+  }
+  if (t.steal && multi > 1) {
+    s.pots++
+    s.gems += 2
+    extra.push('Plunder • 2 gems + tonic')
+  }
   if (rand() < 0.16 || multi > 1) {
     s.gems++
     extra.push('1 gem')
@@ -463,9 +487,9 @@ export function reward(s, rand = Math.random) {
   }
   if (multi === 4) extra.push(give(s, goods[8 + s.r + (s.f === 9 ? 1 : 0)]))
   else if (rand() < 0.06) extra.push(give(s, goods[Math.floor(rand() * Math.min(8 + s.r, goods.length))]))
-  let level = gain(s, xp),
-    t = stats(s)
-  s.hp = Math.min(t.hp, s.hp + Math.ceil(t.hp * (multi === 1 ? 0.19 : 0.42)))
+  const level = gain(s, xp)
+  const max = stats(s).hp
+  s.hp = Math.min(max, s.hp + Math.ceil(max * ((multi === 1 ? 0.19 : 0.42) + (t.after || 0) / 100)))
   s.battle = null
   return [xp + ' XP • ' + gold + ' gold', ...extra, level].filter(Boolean)
 }

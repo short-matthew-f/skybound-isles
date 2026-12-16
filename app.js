@@ -1,3 +1,4 @@
+import { showTree } from './star-view.js'
 import { challenge, trialFloors } from './trials.js'
 import { story, endings, letters } from './story.js'
 import {
@@ -27,8 +28,6 @@ import {
   shape,
   give,
   newGame,
-  nodes,
-  branches,
   stats,
   need,
   gain,
@@ -257,6 +256,7 @@ function settings() {
       option('music', 'Music') +
       option('fast', 'Fast walking') +
       btn('How to Play', () => help(settings)) +
+      btn('Try the skill planner', () => tree(true)) +
       (playing ? btn('Save & return to title', home) : '') +
       '<p>Autosaves on this device. On iPhone, open in Safari and use Share → Add to Home Screen. Start your adventure from the installed app to keep one save.</p>' +
       (s
@@ -276,7 +276,7 @@ function help(back = close) {
       tag('Pack for power') +
       '<p>Only packed items grant bonuses. Tap gear, rotate, then tap the top left of its new space. Touch matching edges for links. Gold cells add 50% of base power. Spend gems on gear and gold at shops.</p>' +
       tag('Grow & discover') +
-      '<p>Spend points on the six branches. Learn both paths to a diamond for a shared power. Pack the lens to spot secret stars. Press A on hearts to rest or train. Read the tablets listed in Quests to strengthen your guest.</p>' +
+      '<p>Each of the six sections has three specialties. Forks meet at junctions. Tap a missing requirement to find its location. Try a build in Settings. Pack the lens to spot secret stars. Press A on hearts to rest or train. Read the tablets listed in Quests to strengthen your guest.</p>' +
       primary('Got it', back),
     back,
   )
@@ -983,7 +983,13 @@ function packing() {
             : null,
         ),
       ) +
-      '<small>Pick gear, rotate, then tap its top-left position. Gold cells boost base stats by 50%.</small>' +
+      '<small>Pick gear, rotate, then tap its top-left position. Gold cells boost base stats by ' +
+      (50 + (t.hot || 0)) +
+      '%.' +
+      (t.corners ? ' Diagonal links active.' : '') +
+      (t.seams ? ' Opposite edges connect.' : '') +
+      (t.linkDamage ? ' +' + t.linkDamage + '% damage from links.' : '') +
+      '</small>' +
       tag('Packed') +
       '<div class="tray">' +
       inventory(false) +
@@ -1000,129 +1006,21 @@ function packing() {
     'packing',
   )
 }
-let focusNode = 0
-function skillList() {
-  panel(
-    'Skill paths',
-    branches
-      .map(
-        (name, i) =>
-          tag(name) +
-          nodes
-            .map((n, j) =>
-              n.i === i
-                ? btn(
-                    '<span>' +
-                      n.name +
-                      '<small>' +
-                      n.info +
-                      '</small></span>' +
-                      (s.perks.includes(n.id) ? '✓' : '▸'),
-                    () => {
-                      focusNode = j
-                      tree()
-                    },
-                    'option',
-                  )
-                : '',
-            )
-            .join(''),
-      )
-      .join(''),
-    tree,
-  )
-}
-function tree() {
-  const known = (id) => s.perks.includes(id),
-    avail = (n) => n.req.every(known),
-    node = nodes[focusNode]
-  function coord(n) {
-    if (!n) return [180, 180]
-    let a = ((n.i + (n.bond ? 0.5 : 0)) * Math.PI) / 3 - Math.PI / 2,
-      r = n.d * 26 + (n.bond ? 9 : 4)
-    return [180 + r * Math.cos(a), 180 + r * Math.sin(a)]
-  }
-  let lines = '',
-    buttons = ''
-  nodes.forEach((n, i) => {
-    let [x, y] = coord(n)
-    for (let req of n.req.length ? n.req : [null]) {
-      let [u, v] = coord(nodes.find((m) => m.id === req))
-      lines +=
-        '<line x1="' +
-        x +
-        '" y1="' +
-        y +
-        '" x2="' +
-        u +
-        '" y2="' +
-        v +
-        '" stroke="' +
-        (known(n.id) ? '#ffd458' : avail(n) ? '#a9e0ff' : '#43608b') +
-        '" stroke-width="2"/>'
-    }
-    buttons += btn(
-      n.bond ? '◆' : n.d === 1 ? branches[n.i][0] : n.d,
-      () => {
-        focusNode = i
-        tree()
-      },
-      'node ' + (known(n.id) ? 'learned' : avail(n) ? 'available' : '') + (i === focusNode ? ' focus' : ''),
-      'style="left:' + x / 3.6 + '%;top:' + y / 3.6 + '%" aria-label="' + n.name + '"',
-    )
+function tree(trial = false) {
+  const state = trial ? { perks: [], points: 45 } : s
+  showTree(state, {
+    btn,
+    primary,
+    panel,
+    close,
+    ding,
+    trial,
+    save: () => {
+      if (trial) return
+      s.hp = Math.min(s.hp, stats(s).hp)
+      save()
+    },
   })
-  panel(
-    'Star tree',
-    line('Level ' + s.lv + ' • ' + s.xp + '/' + need(s) + ' XP', s.points + ' points') +
-      bar(s.xp, need(s)) +
-      '<div class="tree"><svg viewBox="0 0 360 360">' +
-      lines +
-      '</svg>' +
-      icon('star') +
-      buttons +
-      '</div>' +
-      tag(node.name) +
-      '<p>' +
-      node.info +
-      '</p>' +
-      (known(node.id)
-        ? tag('Learned')
-        : avail(node)
-          ? primary(
-              'Learn • 1 point',
-              s.points
-                ? () => {
-                    s.perks.push(node.id)
-                    save()
-                    ding()
-                    tree()
-                  }
-                : null,
-            )
-          : '<p>Requires ' +
-            node.req
-              .filter((k) => !known(k))
-              .map((k) => nodes.find((n) => n.id === k).name)
-              .join(' + ') +
-            '</p>') +
-      btn('Browse skill paths', skillList) +
-      '<small>Follow the six paths outward. Diamonds combine adjacent skills. Each level grants a point.</small>' +
-      (s.perks.length
-        ? btn('Redistribute points', () =>
-            panel(
-              'Reset skills?',
-              primary('Refund ' + s.perks.length + ' points', () => {
-                s.points += s.perks.length
-                s.perks = []
-                s.hp = Math.min(s.hp, stats(s).hp)
-                save()
-                tree()
-              }),
-              tree,
-            ),
-          )
-        : ''),
-  )
 }
 function battleView() {
   const b = s.battle,
@@ -1156,7 +1054,11 @@ function battleView() {
       .map(([key, label, cost, desc]) =>
         btn(
           '<span>' + label + (cost ? ' · ' + cost : '') + '<small>' + desc + '</small></span>',
-          cost > b.fp || (key === 'guest' && b.cd) || (key === 'pot' && !s.pots) ? null : () => fight(key),
+          cost > b.fp ||
+            (key === 'guest' && b.cd) ||
+            (key === 'pot' && !s.pots && !(t.remedyPlus && !b.usedTonic))
+            ? null
+            : () => fight(key),
           key === 'attack' ? 'primary' : '',
         ),
       )
@@ -1268,6 +1170,13 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     sessionStorage.removeItem('skyResume')
   } catch {}
 }
+function openPlanner() {
+  if (location.hash !== '#skills') return
+  history.replaceState(null, '', location.pathname + location.search)
+  tree(true)
+}
+window.addEventListener('hashchange', openPlanner)
+openPlanner()
 function trial() {
   const puzzle = challenge(s.r, s.f)
   function update() {

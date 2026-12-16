@@ -659,46 +659,6 @@ nav img.sprite {
 .tray img.sprite {
   width: 29px;
 }
-.tree {
-  position: relative;
-  aspect-ratio: 1;
-}
-.tree > img,
-.node {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%) !important;
-}
-.node {
-  width: 7.2%;
-  min-height: 0;
-  aspect-ratio: 1;
-  padding: 0;
-  font: 17px Text;
-  border-width: 1px;
-  border-radius: 50%;
-  box-shadow: none;
-  color: #93a8bf;
-  background: #23365d;
-}
-.node.learned {
-  background: #ffbd3d;
-  color: var(--ink);
-  text-shadow: none;
-}
-.node.available {
-  background: #337fc2;
-  color: white;
-}
-.node.focus {
-  outline: 2px solid white;
-  z-index: 1;
-}
-.tree svg {
-  display: block;
-  width: 100%;
-}
 .fight {
   gap: 7px;
   justify-content: flex-start;
@@ -957,5 +917,366 @@ nav img.sprite {
   15% {
     opacity: 0.95;
     transform: scale(1);
+  }
+}
+
+/* The map fits the six constellations on one screen. Only its detailed
+   section scrolls, keeping point costs and prerequisites under the thumb. */
+.skill-panel {
+  height: min(100%, 850px);
+  gap: 6px;
+  padding: 12px;
+  background: linear-gradient(160deg, #1e3768, #101932 75%);
+}
+.skill-panel article {
+  gap: 6px;
+  padding: 0;
+  overflow: hidden;
+  min-height: 0;
+  flex: 1;
+}
+.skill-head,
+.tree-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.skill-head {
+  padding: 4px 2px;
+}
+.tree-tools button {
+  width: auto;
+  padding: 6px 9px;
+  font-size: 16px;
+}
+.tree-tools b {
+  margin-left: auto;
+  padding-right: 4px;
+}
+.star-scroll {
+  min-height: 0;
+  flex: 1 1 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #617da9 transparent;
+  padding-bottom: 5px;
+}
+.constellation,
+.sector-map {
+  position: relative;
+  isolation: isolate;
+  background: radial-gradient(ellipse at 50% 48%, #203568, #0a142f 70%);
+  border-radius: 6px;
+}
+.constellation {
+  overflow: hidden;
+  aspect-ratio: 1;
+  max-width: 100%;
+  margin: auto;
+}
+.constellation svg,
+.sector-map svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.constellation > img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 8%;
+}
+.constellation-section,
+.talent {
+  position: absolute;
+  min-height: 0;
+  box-shadow: none;
+  background: none;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+}
+.constellation-section {
+  font: 700 clamp(12px, 3.7vw, 16px) / 1 Pixel;
+}
+.constellation-section span {
+  position: absolute;
+  color: var(--tint);
+  transform: translate(-50%, -50%);
+  text-shadow: 2px 2px #050b23;
+}
+.constellation-section:focus-visible,
+.constellation-section:hover {
+  background: color-mix(in srgb, var(--tint) 10%, transparent);
+}
+.section-key {
+  text-align: center;
+  color: #bbd7fb;
+  font-size: 18px;
+  padding: 8px 0;
+}
+.sky-sections {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  padding: 0 1px 5px;
+}
+.sky-section {
+  font-size: 15px;
+  gap: 6px;
+  min-height: 52px;
+  padding: 6px 3px;
+  color: var(--tint);
+}
+.sky-section small {
+  color: #f8f5e0;
+  font: 16px Text;
+}
+.sky-section img {
+  width: 24px;
+}
+.sector-map {
+  height: 615px;
+  background: radial-gradient(ellipse at 50% 35%, #182c51 0%, #0a142d 90%);
+}
+.talent,
+.talent:active:not(:disabled) {
+  transform: translate(-50%, -50%);
+}
+.talent {
+  width: min(16.6%, 56px);
+  height: 52px;
+  overflow: visible;
+  touch-action: manipulation;
+}
+.jewel {
+  width: 36px;
+  height: 36px;
+  border: 2px solid #617ba9;
+  box-shadow:
+    0 2px #080f23,
+    inset 0 0 0 2px #122442;
+  display: grid;
+  place-items: center;
+  background: #1d3056;
+  border-radius: 50%;
+}
+.jewel img {
+  width: 22px;
+}
+.talent.locked .jewel img {
+  filter: grayscale(0.64);
+  opacity: 0.64;
+}
+.talent:is(.hub, .path) .jewel {
+  width: 45px;
+  height: 45px;
+  border-radius: 11px;
+  border-color: var(--tint);
+}
+.talent:is(.hub, .path) .jewel img {
+  width: 28px;
+}
+.talent:is(.join, .mastery) .jewel {
+  border-radius: 5px;
+  transform: rotate(45deg);
+  width: 32px;
+  height: 32px;
+}
+.talent:is(.join, .mastery) .jewel img {
+  transform: rotate(-45deg);
+  width: 20px;
+}
+.talent.final .jewel {
+  border-radius: 10px;
+  border-color: #d59d6c;
+}
+.talent.ready .jewel {
+  border-color: var(--tint);
+  background: color-mix(in srgb, var(--tint) 36%, #142751);
+}
+.talent.owned .jewel {
+  background: #ffbd41;
+  border-color: #fff5a8;
+  box-shadow:
+    0 0 10px #ffc54880,
+    inset 0 0 0 2px #d57828;
+}
+.talent.owned i {
+  color: var(--gold);
+}
+.talent i {
+  font: 14px/1.12 monospace;
+  background: var(--ink);
+  border-radius: 4px;
+  min-width: 15px;
+  position: absolute;
+  right: 0;
+  bottom: 2px;
+}
+.talent strong {
+  position: absolute;
+  top: 50px;
+  background: #0c1835;
+  border-radius: 3px;
+  white-space: nowrap;
+  padding: 1px 4px;
+  font-size: 15px;
+  color: var(--tint);
+}
+.talent.required .jewel {
+  border-color: var(--tint);
+}
+.talent.picked .jewel {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+  box-shadow: 0 0 18px var(--tint);
+}
+.bond-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+}
+.bond-label {
+  text-align: center;
+  color: var(--gold);
+  font: 700 18px Pixel;
+  padding: 6px 0;
+}
+.bond-node {
+  color: #d9e3fe;
+  font-size: 15px;
+  gap: 4px;
+  padding: 6px 2px;
+  background: #192f56;
+  box-shadow: inset 0 0 0 2px #48638f;
+}
+.bond-node img {
+  width: 20px;
+}
+.bond-node.locked img {
+  opacity: 0.6;
+}
+.bond-node.ready,
+.bond-node.owned {
+  box-shadow: inset 0 0 0 2px var(--other);
+  color: var(--other);
+}
+.bond-node.picked {
+  outline: 2px solid white;
+}
+.skill-inspector {
+  position: relative;
+  padding: 5px 3px 4px;
+  border-top: 2px solid #5574a6;
+  display: grid;
+  gap: 4px;
+}
+.skill-inspector strong {
+  font-size: 19px;
+  color: var(--tint);
+  margin-right: 4px;
+}
+.skill-info {
+  line-height: 1.1;
+}
+.skill-track {
+  font-size: 17px;
+  color: #bbd7fb;
+}
+.skill-needs {
+  display: flex;
+  gap: 3px;
+}
+.skill-needs button {
+  color: var(--pre);
+  font-size: 15px;
+  padding: 5px 2px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 380px) {
+  .sky-section {
+    font-size: 14px;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .skill-panel {
+    padding: 9px;
+  }
+  .skill-head {
+    font-size: 18px;
+  }
+  .talent strong,
+  .bond-node {
+    font-size: 13px;
+  }
+  .skill-inspector strong {
+    font-size: 17px;
+  }
+  .skill-needs button {
+    font: 17px Text;
+  }
+}
+
+.talent small {
+  position: absolute;
+  top: 46px;
+  white-space: nowrap;
+  background: #0b1834;
+  border-radius: 4px;
+  font: 16px/0.84 Text;
+  color: #c2d4ee;
+  padding: 1px 2px;
+}
+.talent:is(.owned, .picked) small {
+  color: var(--gold);
+}
+.talent.picked {
+  z-index: 2;
+}
+.talent.owned .jewel img {
+  filter: none;
+}
+.skill-panel:has(.constellation) {
+  height: auto;
+}
+.skill-panel:has(.constellation) article {
+  flex: 0 1 auto;
+}
+.skill-panel:has(.constellation) .star-scroll {
+  flex: 0 1 auto;
+}
+.skill-panel:has(.constellation) .skill-head {
+  padding: 8px 2px;
+}
+.skill-panel:has(.constellation) .sky-section {
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 1px;
+}
+@media (max-width: 380px) {
+  .talent small {
+    font-size: 15px;
+    padding: 1px;
+  }
+  .tree-tools button {
+    font-size: 14px;
+    padding: 5px;
+  }
+  .tree-tools b {
+    font-size: 17px;
+  }
+  .constellation-section {
+    font-size: 12px;
+  }
+  .skill-panel h2 {
+    font-size: 21px;
   }
 }
