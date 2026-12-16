@@ -130,7 +130,6 @@ export const relics = [
     ],
   },
 ]
-export const relicById = Object.fromEntries(relics.map((r) => [r.id, r]))
 export function huntGoal(v) {
   return relics[v.r].goals[v.stage === 2 ? 0 : 1]
 }
@@ -138,3 +137,50 @@ export function onHunt(v) {
   return v?.route === 'hunt' && (v.stage === 2 || v.stage === 4)
 }
 export const huntYield = (v) => 1 + Math.floor(v.heat / 2)
+
+// The hidden passage awards a keepsake for the current calling. Its rules
+// remain useful on later voyages, including those with a different calling.
+export const charms = [
+  {
+    id: 'coin',
+    name: 'Fox doubloon',
+    shape: '00',
+    stat: 'crit',
+    base: 4,
+    rule: 'chase',
+    link: 'boots',
+    linked: 'reroll',
+  },
+  {
+    id: 'rime',
+    name: 'Snowdrop',
+    shape: '00 10',
+    stat: 'mag',
+    base: 4,
+    rule: 'run',
+    link: 'stone',
+    linked: 'lower',
+  },
+  {
+    id: 'garnet',
+    name: 'Bat garnet',
+    shape: '00 01',
+    stat: 'hp',
+    base: 13,
+    rule: 'drain',
+    link: 'shield',
+    linked: 'six',
+  },
+  {
+    id: 'paw',
+    name: 'Wisp paw',
+    shape: '00 10 01',
+    stat: 'atk',
+    base: 5,
+    rule: 'pair',
+    link: 'lamp',
+    linked: 'echo',
+  },
+]
+export const treasures = [...relics, ...charms]
+export const relicById = Object.fromEntries(treasures.map((r) => [r.id, r]))

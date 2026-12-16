@@ -1,3 +1,4 @@
+import { impact, finale } from './impact.js'
 import { voyageView } from './voyage-view.js'
 import { describe, gearRules, recruit } from './dice.js'
 import { finishStage, returnToPort, unlocked } from './voyage.js'
@@ -44,7 +45,7 @@ import {
   turn,
   reward,
 } from './engine.js'
-import { icon, logo, draw, objectAt } from './art.js'
+import { icon, logo, draw, objectAt, paintActors } from './art.js'
 const $ = (q) => document.querySelector(q),
   game = $('#game'),
   modal = $('#modal'),
@@ -201,6 +202,7 @@ function panel(name, html, back = close, cls = '') {
     '</header><article>' +
     html +
     '</article></section>'
+  paintActors(modal)
 }
 function talk(who, lines, done = close, last = 'Done', i = 0) {
   panel(
@@ -348,7 +350,8 @@ function help(back = close) {
     [
       'book',
       'Voyage quests',
-      'Win six fights to finish a chapter. Pick a power after each of the first five wins. At each fork, visit port to heal or hunt for a relic. Use the hunt hand once and win to keep the relic.',
+      'Win six fights to finish a chapter. Win fight one to choose a calling. It shapes your dice for that voyage. Tap its name under the dice to see which gear, skills and allies boost it. The next four wins offer extra powers. At each fork, visit port to heal or hunt for a relic. Use the hunt hand once and win to keep the relic.',
+      'Recover a die stolen by Captain Vix or beat Mirror Maw with a different hand. Win to open a secret route for special gear. Market deals, wagers and sacrifices are optional.',
       'Open Quests at port, between fights or from the battle heading. A companion’s request counts one win per fight if you played the right hand. Two such wins earn gems, a letter and a new dice power for that ally.',
       'You can always retry. End voyage keeps your loot, request progress and recruits. Your temporary powers expire and you start at fight one next time.',
     ],
@@ -368,7 +371,7 @@ function help(back = close) {
     [
       'crown',
       'Bosses and Heat',
-      'Match the Break pattern above the boss, then act. The hand gains +1.00 damage multiplier and 50 points of block. Watch for the new pattern at half life.',
+      'Tap Aim to target the core or a body part. Match the Break pattern and deal damage. Breaking a part weakens the boss until the fight ends. The hand gains +1.00 damage multiplier and 50 points of block. Watch for the new pattern at half life.',
       'Winning opens another island. Revisit a cleared world to raise Heat. Higher Heat earns more XP and gold and adds new dangers. Tap Heat to inspect them before you sail.',
     ],
     [
@@ -430,7 +433,7 @@ function choose(dice = sailing) {
       '<div class="loadout"><b>' +
       classes[chosen][2] +
       '</b> • ' +
-      classes[chosen][3] +
+      (chosen === 3 && sailing ? '2s boost damage • Heal 25%' : classes[chosen][3]) +
       '<small>' +
       icon(gear[classes[chosen][4]][5]) +
       ' ' +
@@ -1266,18 +1269,17 @@ function fight(key) {
   const b = s.battle
   b.startPots ??= s.pots
   if (!turn(s, key)) return
-  tone(key === 'guard' ? 54 : 42, 0.18, 0.06, 'triangle')
   if (b.hp) {
     render()
-    const damage = b.log.match(/Dealt (\d+)/)
-    $('.arena').classList.add(damage ? 'hit' : 'guard')
-    if (damage) $('.arena').insertAdjacentHTML('beforeend', '<em>−' + damage[1] + '</em>')
+    impact($('.arena'), b, tone)
     return
   }
   if (s.voyage) {
+    const arena = $('.arena')
     finishStage(s)
-    ding()
     close()
+    finale(arena, b, tone)
+    ding()
     return
   }
   const prizes = reward(s),

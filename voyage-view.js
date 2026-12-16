@@ -1,7 +1,9 @@
+import { tempestView } from './tempest-view.js'
+import { callings, canBleed, bloodPrice, foeDisplay, travelFoes } from './tempest.js'
 import { questView, rewardText, requestCount } from './quest-view.js'
 import { chapters, fulfilled } from './quests.js'
 import { relics, relicById, huntGoal, huntYield } from './relics.js'
-import { icon, portrait, landscape, beasts, chart } from './art.js'
+import { icon, portrait, landscape, paintSprite, paintActors, actor, chart } from './art.js'
 import { story } from './story.js'
 import {
   crew,
@@ -66,13 +68,7 @@ const battleArt = (s, r, extra = '') =>
   extra +
   '</div>'
 function drawMonster(index) {
-  const c = document.querySelector('#monster')
-  function paint() {
-    if (!c?.isConnected) return
-    if (!beasts[index]) return setTimeout(paint, 120)
-    c.getContext('2d').drawImage(beasts[index], 0, 0, 160, 160)
-  }
-  paint()
+  paintSprite(document.querySelector('#monster'), index)
 }
 const list = (xs) => xs.join('')
 const note = (text) => '<small>' + text + '</small>'
@@ -108,6 +104,7 @@ export function voyageView(ui) {
     fight,
     retreat,
   } = ui
+  const storm = tempestView(ui, die)
   const { book, arrive, launch, resolution } = questView(ui)
   const label = (str, fn, css = '', aria = '') => btn(str, fn, css, aria ? 'aria-label="' + aria + '"' : '')
   const nav = () => {
@@ -218,8 +215,13 @@ export function voyageView(ui) {
       tag('Win six battles') +
         '<p>Open Quests to track your chapter and your companion’s request. Play the requested dice pattern and win two separate fights to give that hero a new dice power.</p>' +
         '<p>Take down the guardian to reach the next world. Win fights to gain dice, pick temporary powers and meet companions. Your life carries over between fights.</p>' +
+        tag('Choose a calling') +
+        '<p>After your first win, pick a calling for this voyage. Tap its name below the dice to see which gear, skill path and companions strengthen it.</p>' +
         tag('At the crossroads') +
-        '<p>After fights two and four, choose a port for healing and supplies or hunt a relic. On a hunt, use any action with the displayed hand, then beat the elite. Miss the goal and you still get the normal loot.</p>' +
+        '<p>After fights two and four, take one deal or pass for free. Then choose a port for healing and supplies or hunt a relic. On a hunt, play the displayed hand and beat the elite. Miss the goal and you still get the normal loot.</p>' +
+        '<p>Tap the pirate’s stolen die or the mimic’s copied hand for a clue to a secret route. Beat the Queen of Odds there for a permanent charm.</p>' +
+        tag('Target the guardian') +
+        '<p>Tap Aim to choose a part. Match its goal and attack to weaken the guardian for the rest of the fight. The core can be broken repeatedly.</p>' +
         tag('Keep the haul') +
         '<p>Your skills, crew, loot and levels stay with you in Story and Voyages. You can retry every fight. Leaving a voyage only ends its temporary powers.</p>' +
         tag('Hunt gear') +
@@ -502,9 +504,11 @@ export function voyageView(ui) {
               other.map((k) =>
                 line(
                   lootIcon(k) + ' ' + name(k),
-                  relicById[k]
-                    ? 'Hunt • ' + story[relics.indexOf(relicById[k])].town
-                    : story[drops.findIndex((pool) => pool.includes(k))].town,
+                  Object.values(callings).find((c) => c.charm === k)
+                    ? 'Secret • ' + Object.values(callings).find((c) => c.charm === k).name
+                    : relicById[k]
+                      ? 'Hunt • ' + story[relics.indexOf(relicById[k])].town
+                      : story[drops.findIndex((pool) => pool.includes(k))].town,
                 ),
               ),
             )
@@ -521,11 +525,25 @@ export function voyageView(ui) {
       tag('Tap a die, then edit or reroll') +
         '<p>Build the best hand before acting. Rerolls and edits refill every turn. Dice affect every attack and spell. The damage on each button includes critical hits and Shell.</p>' +
         note('Tap the hand name to see each bonus. Undo restores an edit until your next reroll or action.') +
+        (s.c === 3 && s.voyage
+          ? tag('Warden • Bloom') +
+            note(
+              'One 2 adds 12% of your max life to Bloom damage. Two or more add 20%. Use Petals to set a 2.',
+            )
+          : '') +
         tag('Focus and enemy moves') +
         note(
           'FP pays for arts. Attack or Guard to recover it. Guard against big hits. Shell halves physical damage, so use magic. Arts & tonics includes skills from your pack and crew.',
         ) +
+        (s.voyage?.calling
+          ? btn('View ' + callings[s.voyage.calling].name + ' build', () =>
+              storm.info(s.voyage.calling, false, () => guide(back)),
+            )
+          : '') +
         tag('Break a boss') +
+        note(
+          'Tap Aim to target a body part. Match its goal and deal damage to weaken the guardian for this battle.',
+        ) +
         note(
           'Match the goal over the arena for +1.00 to your multiplier and 50 extra points of block, capped at 90%. At half life the goal changes.',
         ) +
@@ -575,6 +593,9 @@ export function voyageView(ui) {
         note('Your progress saves after every action.') +
         primary('Resume fight', close) +
         btn(icon('book') + 'Quests', () => book(stageMenu)) +
+        (v.calling
+          ? btn(callings[v.calling].name + ' • Build', () => storm.info(v.calling, false, stageMenu))
+          : '') +
         btn('Dice guide', () => guide(stageMenu)) +
         btn('Play tips • ' + (ui.tips() ? 'On' : 'Off'), () => {
           ui.toggleTips()
@@ -675,7 +696,17 @@ export function voyageView(ui) {
         'Hunt for ' + item.name,
       ) +
       '</div>' +
-      label(text('Inspect ' + item.name + ' ›'), details, 'inspect') +
+      (v.passage && v.calling
+        ? '<div class="row secret-row">' +
+          label('Inspect relic', details, 'inspect', 'Inspect ' + item.name + ' ›') +
+          label(
+            icon('star') + 'Secret route',
+            () => storm.passage(s, v, sail('secret')),
+            'inspect secret',
+            'Secret route',
+          ) +
+          '</div>'
+        : label(text('Inspect ' + item.name + ' ›'), details, 'inspect')) +
       prepare(s) +
       '<div class="route-footer">' +
       text(icon('heart') + s.hp + '/' + stats(s).hp) +
@@ -725,6 +756,25 @@ export function voyageView(ui) {
                 (b.found ? 'Done' : hand.hunt.met ? 'Act now to secure' : 'Keep rolling'),
             )
           : '') +
+        (hand.chain?.hero != null
+          ? note(
+              'A damaging move also triggers ' +
+                story[hand.chain.hero].guest +
+                ' • ' +
+                story[hand.chain.hero].skill +
+                ' and starts the hero cooldown.',
+            )
+          : '') +
+        (hand.chain
+          ? tag(hand.chain.tip) +
+            (hand.chain.hits.length
+              ? note(
+                  'Damaging moves add ' +
+                    hand.chain.hits.join(' + ') +
+                    ' before mimic defense. Included in the damage buttons.',
+                )
+              : '')
+          : '') +
         list(Object.keys(statName).map(group)) +
         note(
           'The multiplier applies to outgoing damage. Healing and focus show the dice contribution before combat modifiers and caps.',
@@ -742,6 +792,7 @@ export function voyageView(ui) {
     const s = state(),
       v = s.voyage,
       { enemy, xp, gold, gems, tonic, extra, ding: lv, damage, first } = v.report
+    if (v.visit) return storm.visitor(s, v)
     if (v.fork) return routeChoice(s, v)
     if (v.stage === 6) {
       const r = v.r
@@ -794,6 +845,8 @@ export function voyageView(ui) {
       drawMonster(r + 8)
       return
     }
+    const choosing = !!callings[v.choices[0]]
+    const c = callings[v.calling]
     const q = chapters[v.r]
     const teaching = ui.tips() && v.r === 0 && first
     const nextTip = [
@@ -813,18 +866,22 @@ export function voyageView(ui) {
     const symbol = ['star', 'gem', 'wing']
     const choice = (key, i) =>
       btn(
-        icon(symbol[i]) + text(rules[key][0] + note(rules[key][1])) + '<b>›</b>',
+        (c?.perks.includes(key) ? actor(c.art) : icon(symbol[i])) +
+          text(rules[key][0] + note(rules[key][1])) +
+          '<b>›</b>',
         () => {
           if (draft(s, key)) {
             tone(84, 0.15)
             close()
           }
         },
-        'blessing pick' + i,
+        'blessing pick' + i + (c?.perks.includes(key) ? ' exclusive' : ''),
         'data-power="' + key + '"',
       )
     game.innerHTML =
-      '<section class="console draft">' +
+      '<section class="console draft' +
+      (choosing ? ' call-draft' : '') +
+      '">' +
       '<div class="win-heading">' +
       icon('star') +
       'Victory!' +
@@ -846,20 +903,26 @@ export function voyageView(ui) {
       (lv ? note(lv) : '') +
       list(extra.map((x) => '<b>' + x + '</b>')) +
       '</div>' +
-      '<div><strong>Pick a ' +
-      (teaching && v.stage > 1 ? 'voyage ' : '') +
-      'power</strong>' +
-      note(teaching ? nextTip : 'Lasts until the end of this voyage') +
-      '</div>' +
+      (choosing
+        ? '<div><strong>Choose a calling</strong>' +
+          note('This voyage only • Tap to see your build') +
+          '</div>'
+        : '<div><strong>Pick a power</strong>' +
+          note(teaching ? nextTip : 'Lasts until the end of this voyage') +
+          '</div>') +
       '<div class="blessings">' +
-      list(v.choices.map(choice)) +
+      list(v.choices.map(choosing ? storm.pick : choice)) +
       '</div>' +
       '<b>Next • ' +
-      ([2, 4].includes(v.stage)
-        ? 'Choose a route'
-        : v.stage === 5
-          ? story[v.r].boss
-          : 'Fight ' + (v.stage + 1) + ' / 6') +
+      (choosing
+        ? travelFoes[v.firstFoe || 'pirate'].name
+        : [2, 4].includes(v.stage)
+          ? v.passage
+            ? 'Secret route found!'
+            : 'Choose a route'
+          : v.stage === 5
+            ? story[v.r].boss
+            : 'Fight ' + (v.stage + 1) + ' / 6') +
       ([2, 4].includes(v.stage) ? ' • +1 die' : '') +
       '</b>' +
       prepare(s) +
@@ -868,6 +931,7 @@ export function voyageView(ui) {
       btn('End voyage', leave, 'flee') +
       '</div>' +
       '</section>'
+    paintActors(game)
   }
   function guardian(s, v, b, goal) {
     const a = story[v.r]
@@ -911,6 +975,7 @@ export function voyageView(ui) {
       r = v?.r ?? s.r,
       t = stats(s),
       kit = diceKit(s, t)
+    const c = callings[v?.calling]
     const e = intent(s),
       hand = score(s, t),
       skills = actions(s)
@@ -937,6 +1002,12 @@ export function voyageView(ui) {
           : 'Use an attack. Your dice refresh each turn.'
       }
       if (b.turn) return ''
+      if (b.trick === 'pirate')
+        return b.stolen
+          ? 'Tap Reclaim. Buy your die back for 1 reroll.'
+          : 'Use this hand to reveal a secret route.'
+      if (b.trick === 'mimic') return 'Change the pattern to dodge its copy.'
+      if (b.trick === 'vault') return 'Make your total match the Queen’s wager.'
       if (hand.hunt) return 'Play the hunt hand once, then win for the relic.'
       if (hand.goal)
         return hand.goal.met
@@ -1018,7 +1089,7 @@ export function voyageView(ui) {
         '',
       )
     }
-    const incoming = Math.round(e.damage * (1 - hand.block / 100))
+    const incoming = hand.chain?.freeze ? 0 : Math.round(e.damage * (1 - hand.block / 100))
     const extras = [
       hand.block ? 'Block ' + hand.block + '%' : '',
       hand.heal ? 'Heal ' + hand.heal + '%' : '',
@@ -1043,14 +1114,19 @@ export function voyageView(ui) {
         'Die ' + (i + 1) + ', face ' + n,
       ),
     )
-    const showAll = kit.edits.length <= 2
+    const blood = v?.calling === 'bloodKnight'
+    const showAll = kit.edits.length <= (blood ? 1 : 2)
     const tools = kit.edits.length
-      ? list(kit.edits.slice(0, showAll ? 2 : 1).map((key) => edit(key))) +
-        (showAll ? '' : btn('More +' + (kit.edits.length - 1), toolbox))
+      ? list(kit.edits.slice(0, showAll ? 2 : blood ? 0 : 1).map((key) => edit(key))) +
+        (showAll ? '' : btn(blood ? 'Edit ×' + b.edits : 'More +' + (kit.edits.length - 1), toolbox))
       : ''
     const status = b.kind === 'boss' ? 'Boss' : b.kind === 'elite' ? 'Elite' : 'Wild'
     game.innerHTML =
-      '<section class="console fight roll-fight">' +
+      '<section class="console fight roll-fight' +
+      (c ? ' empowered' : '') +
+      (b.kind === 'boss' && b.hp <= b.max / 2 ? ' furious' : '') +
+      (b.frozen ? ' frozen' : '') +
+      '">' +
       '<div class="fight-head">' +
       (v
         ? label('Ⅱ', stageMenu, 'pause', 'Pause')
@@ -1079,8 +1155,9 @@ export function voyageView(ui) {
       battleArt(
         s,
         r,
-        hand.hunt
-          ? '<div class="break-goal hunt-goal ' +
+        storm.tactics(s, hand) +
+          (hand.hunt
+            ? '<div class="break-goal hunt-goal ' +
               (b.found || hand.hunt.met ? 'met' : '') +
               '">' +
               (b.found
@@ -1089,23 +1166,23 @@ export function voyageView(ui) {
                   ? '✓ ' + hand.hunt.label + ' • Act now'
                   : 'Hunt • ' + hand.hunt.label) +
               '</div>'
-          : hand.goal
-            ? '<div class="break-goal ' +
-              (hand.goal.met ? 'met' : '') +
-              '">' +
-              (hand.goal.met ? 'Break! +1.00 • Block +50%' : 'Break • ' + hand.goal.label) +
-              '</div>'
-            : ask
-              ? '<div class="break-goal request-goal ' +
-                (met || b.favor ? 'met' : '') +
+            : hand.goal
+              ? '<div class="break-goal ' +
+                (hand.goal.met ? 'met' : '') +
                 '">' +
-                (b.favor
-                  ? '✓ ' + story[r].guest + ' • Win for credit'
-                  : met
-                    ? '✓ ' + chapters[r].goal + ' • Act now'
-                    : story[r].guest + ' • ' + chapters[r].goal + ' · ' + requestCount(s, r)) +
+                (hand.goal.met ? 'Break! +1.00 • Block +50%' : 'Break • ' + hand.goal.label) +
                 '</div>'
-              : '',
+              : ask
+                ? '<div class="break-goal request-goal ' +
+                  (met || b.favor ? 'met' : '') +
+                  '">' +
+                  (b.favor
+                    ? '✓ ' + story[r].guest + ' • Win for credit'
+                    : met
+                      ? '✓ ' + chapters[r].goal + ' • Act now'
+                      : story[r].guest + ' • ' + chapters[r].goal + ' · ' + requestCount(s, r)) +
+                  '</div>'
+                : ''),
       ) +
       '<div class="intent">' +
       e.name +
@@ -1131,7 +1208,12 @@ export function voyageView(ui) {
           '</strong><b>×' +
           (hand.power / 100).toFixed(2) +
           ' ›</b></span>' +
-          note(deal && !unedited && hand.pairs ? 'Matching faces boost your damage' : handInfo),
+          note(
+            deal && !unedited && hand.pairs
+              ? 'Matching faces boost your damage'
+              : handInfo +
+                  (c && kit.edits.length ? ' • ' + b.edits + ' edit' + (b.edits === 1 ? '' : 's') : ''),
+          ),
         () => breakdown(hand, kit, b),
         'show-hand',
         'Hand breakdown',
@@ -1144,6 +1226,14 @@ export function voyageView(ui) {
       '<div class="die-tools">' +
       label('Reroll ×' + b.rerolls, b.rerolls ? () => mutate('reroll') : null, 'reroll', 'Reroll') +
       tools +
+      (blood
+        ? label(
+            'Blood −' + bloodPrice(t),
+            canBleed(s, t) ? () => mutate('blood') : null,
+            'blood',
+            'Blood die',
+          )
+        : '') +
       (b.undo?.length
         ? label(
             'Undo',
@@ -1158,19 +1248,26 @@ export function voyageView(ui) {
           )
         : '') +
       '</div>' +
-      note(
-        deal && unedited
-          ? 'Choose a die • Edit or reroll • Attack'
-          : kit.edits.length
-            ? 'Die ' +
-              (b.selected + 1) +
-              ' selected • ' +
-              b.edits +
-              ' edit' +
-              (b.edits === 1 ? '' : 's') +
-              ' left'
-            : 'Pack gear to unlock die edits',
-      ) +
+      (c
+        ? label(
+            '<b>' + c.name + '</b>' + text(hand.chain.tip) + ' ›',
+            () => storm.info(v.calling),
+            'calling-bar',
+            'Calling details',
+          )
+        : note(
+            deal && unedited
+              ? 'Choose a die • Edit or reroll • Attack'
+              : kit.edits.length
+                ? 'Die ' +
+                  (b.selected + 1) +
+                  ' selected • ' +
+                  b.edits +
+                  ' edit' +
+                  (b.edits === 1 ? '' : 's') +
+                  ' left'
+                : 'Pack gear to unlock die edits',
+          )) +
       '</div>' +
       '<div class="moves">' +
       action(skills[0]) +
@@ -1178,7 +1275,7 @@ export function voyageView(ui) {
       action(skills[1]) +
       btn(text('Arts & tonics' + note('Magic • Crew • ×' + s.pots)), more) +
       '</div></section>'
-    drawMonster(b.sprite)
+    drawMonster(foeDisplay(b))
   }
   return { port, party, forge, battle, stageWin }
 }

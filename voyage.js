@@ -1,3 +1,4 @@
+import { callings } from './tempest.js'
 import { resolveQuest } from './quests.js'
 import { relics, onHunt, huntYield } from './relics.js'
 import { boons, diceKit, recruit, techniques } from './dice.js'
@@ -48,6 +49,7 @@ export function beginVoyage(s, r, h, target, rand = Math.random) {
     heat: h,
     level: level(s, r, h),
     stage: 0,
+    firstFoe: r === 0 && !s.records[r].wins ? 'pirate' : rand() < 0.5 ? 'pirate' : 'mimic',
     target,
     boons: [],
     xp: 0,
@@ -67,15 +69,81 @@ function nextFight(s, rand) {
 export function draft(s, key, rand = Math.random) {
   const v = s.voyage
   if (s.battle || !v?.choices?.includes(key)) return false
-  v.boons.push(key)
+  if (callings[key]) v.calling = key
+  else v.boons.push(key)
   delete v.choices
-  if (v.stage === 2 || v.stage === 4) v.fork = true
-  else nextFight(s, rand)
+  if (v.stage === 2 || v.stage === 4) {
+    v.fork = true
+    if (v.calling) {
+      v.visit = {}
+      if (v.stage === 2) {
+        const pool = [...new Set([...drops[v.r], ...drops[(v.r + 1) % 8]])].filter(
+          (id) => id !== callings[v.calling].gear,
+        )
+        const newItems = pool.filter((id) => !s.items.some((it) => it.id === id))
+        const stock = newItems.length ? newItems : pool
+        v.visit = {
+          roll: 1 + Math.floor(rand() * 6),
+          cost: 22 + v.r * 5,
+          special: stock[Math.floor(rand() * stock.length)],
+        }
+      }
+    }
+  } else nextFight(s, rand)
+  return true
+}
+// The die is rolled once when the crossroads appear. Closing a panel or
+// reloading cannot reroll the wager or apply a transaction a second time.
+export function bargain(s, key, offering) {
+  const v = s.voyage,
+    visit = v?.visit
+  if (!visit || !v.fork || s.battle) return false
+  if (key === 'leave') {
+    delete v.visit
+    return true
+  }
+  if (visit.result) return false
+  if (v.stage === 2) {
+    if (key === 'buy') {
+      const regular = callings[v.calling].gear
+      const id = offering ?? regular
+      const price = visit.cost + (id === regular ? 0 : 12)
+      if ((id !== regular && id !== visit.special) || s.gold < price) return false
+      s.gold -= price
+      v.loot.push(id)
+      const gems = s.gems
+      visit.result = give(s, id)
+      v.gems += s.gems - gems
+    } else if (key === 'odd' || key === 'even') {
+      if (!s.gems) return false
+      s.gems--
+      const won = visit.roll % 2 === (key === 'odd' ? 1 : 0)
+      if (won) {
+        s.gems += 3
+        v.gems += 3
+      }
+      visit.result = 'Rolled ' + visit.roll + ' • ' + (won ? 'You won 3 gems!' : 'Lost the stake.')
+    } else return false
+  } else if (v.stage === 4) {
+    if (key === 'curse') {
+      v.boons.push('shadow')
+      visit.result = 'Black pearl • Boss loot doubled'
+    } else if (key === 'offer') {
+      const i = v.boons.indexOf(offering)
+      if (i < 0) return false
+      v.boons.splice(i, 1, 'wildwind')
+      visit.result = 'Wild wind • +1 die each turn'
+    } else return false
+  } else return false
   return true
 }
 export function takeRoute(s, key, rand = Math.random) {
   const v = s.voyage
-  if (!v?.fork || s.battle || !['port', 'hunt'].includes(key) || ![2, 4].includes(v.stage)) return false
+  if (!v?.fork || v.visit || s.battle || ![2, 4].includes(v.stage)) return false
+  if (key === 'secret') {
+    if (!v.passage || !v.calling) return false
+  } else if (!['port', 'hunt'].includes(key)) return false
+  delete v.passage
   delete v.fork
   v.route = key
   if (key === 'port') s.hp = stats(s).hp
@@ -86,6 +154,8 @@ export function finishStage(s, rand = Math.random) {
   const v = s.voyage,
     b = s.battle
   if (!v || !b || b.hp || !s.hp) return false
+  v.lastHand = [...b.dice]
+  if (b.passage) v.passage = true
   const { r, heat: h, target } = v,
     t = stats(s)
   const boss = v.stage === 5,
@@ -135,7 +205,9 @@ export function finishStage(s, rand = Math.random) {
   if (v.stage === 1 || v.stage === 3) drop(classes[s.c][4])
   if (v.stage === 2 || v.stage === 4) drop(drops[r][Math.floor(rand() * 3)])
   if (rest && v.stage === 4) drop(target)
-  const relic = onHunt(v) && b.found ? relics[r].id : null
+  const secret = v.route === 'secret'
+  const relic = secret ? callings[v.calling].charm : onHunt(v) && b.found ? relics[r].id : null
+  if (secret) drop(relic, 1 + Math.floor(h / 2))
   if (onHunt(v)) {
     if (relic) drop(relic, huntYield(v))
     else
@@ -144,7 +216,7 @@ export function finishStage(s, rand = Math.random) {
   delete v.route
   if (boss) {
     join(r)
-    drop(target, haul(h))
+    drop(target, haul(h) * (v.boons.includes('shadow') ? 2 : 1))
     const record = s.records[r]
     record.wins++
     record.best = Math.max(h, record.best)
@@ -171,10 +243,19 @@ export function finishStage(s, rand = Math.random) {
   if (ding || boss) s.hp = stats(s).hp
   s.battle = null
   if (!boss) {
+    if (v.stage === 1) {
+      v.firstFoe ??= 'pirate'
+      v.choices = Object.keys(callings)
+      return true
+    }
     const kit = diceKit(s, stats(s))
     let pool = boons.filter((key) => !v.boons.includes(key) && !(techniques[key] && kit.edits.includes(key)))
     v.choices = []
-    for (let i = 0; i < 3; i++) v.choices.push(pool.splice(Math.floor(rand() * pool.length), 1)[0])
+    // Each calling has two guaranteed signature offers. An old save already
+    // past the opening draft simply completes its voyage with ordinary powers.
+    if (v.calling && (v.stage === 2 || v.stage === 4))
+      v.choices.push(callings[v.calling].perks[v.stage / 2 - 1])
+    while (v.choices.length < 3) v.choices.push(pool.splice(Math.floor(rand() * pool.length), 1)[0])
   }
   return true
 }

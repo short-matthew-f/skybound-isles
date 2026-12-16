@@ -42,6 +42,18 @@ function stamp(c, s, x, y, p = {}) {
   )
 }
 const icons = {
+  coin: '....xxxxx..../..xxgyyygxx../.xgywwyyggox./.xyygggggyox./xgygnnnnnggox/xywgngygnggox/xyygnnygnggox/xyygngggnggox/xgygnnnnnggox/.xygggggggox./.xoggggggoox./..xxoooooxx../....xxxxx....',
+  rime: '.....xcx...../..x..xwx..x../.xcx.xwx.xcx./..xcsxwxs cx../...xswwwsx.../xxxxywcwyxxxx/xcwwwcbcwwwcx/xxxxywcwyxxxx/...xswwwsx.../..xc sxwxs cx../.xcx.xwx.xcx./..x..xwx..x../.....xcx.....'.replaceAll(
+    ' ',
+    '',
+  ),
+  garnet:
+    '.....xxx...../.xx.xg ygx.xx./xmxgyyr yggxmx/xmxyrwr ragxmx/xmxgwr rragxmx/.xmg rrrragmx./..xg rrrragx../...xgraagx.../....xgagx..../.....xgx...../.....xrx...../.....xxx...../.............'.replaceAll(
+      ' ',
+      '',
+    ),
+  paw: '...xx..xx..../..xwwxxwwx.../..xppxxppx.../xx.xx..xx.xx./xwx..xx..xwx./xpx.xwwx.xpx./.xxxwsswxxx../..xwwppwwx.../.xwppggppwx../.xsppyyppsx../..xssppssx.../...xxxxxx..../.............',
+
   map: '............./..xxx...xxx../xxgggxxxgggxx/xgygggogyyggx/xgygttoggyggx/xgttggoggrggx/xgygggogrgrgx/xgygggtggtggx/xgttggogttggx/xgygggogyyggx/xxgggxxxgggxx/..xxx...xxx../.............',
   bag: '....xxxxx..../...xgggggx.../..xxgxxxgxx../.xooooooooox./xgfffffffffgx/xggoooooooggx/xgxxxxxxxxxgx/xonxgyxygxno x/xonxggxggxnox/xonxxxxxxxnox/xonnoooooonox/.xhhhhhhhhhx./..xxxxxxxxx..'.replace(
     ' ',
@@ -205,20 +217,38 @@ const house =
     '',
   )
 export const beasts = []
-let monsters = new Image()
-monsters.onload = () => {
-  for (let i = 0; i < 16; i++) {
-    let c = canvas(314),
-      ctx = c.getContext('2d', { willReadFrequently: true })
-    ctx.drawImage(monsters, (i % 4) * 313.5, Math.floor(i / 4) * 313.5, 313.5, 313.5, 0, 0, 314, 314)
-    let d = ctx.getImageData(0, 0, 314, 314)
-    for (let j = 0; j < d.data.length; j += 4)
-      if (d.data[j + 1] > 1.25 * Math.max(d.data[j + 2], d.data[j]) + 20) d.data[j + 3] = 0
-    ctx.putImageData(d, 0, 0)
-    beasts.push(c)
+function atlas(file, offset) {
+  const sprites = new Image()
+  sprites.onload = () => {
+    const w = sprites.naturalWidth / 4,
+      h = sprites.naturalHeight / 4
+    for (let i = 0; i < 16; i++) {
+      const c = canvas(314),
+        ctx = c.getContext('2d', { willReadFrequently: true })
+      ctx.drawImage(sprites, (i % 4) * w, Math.floor(i / 4) * h, w, h, 0, 0, 314, 314)
+      const d = ctx.getImageData(0, 0, 314, 314)
+      for (let j = 0; j < d.data.length; j += 4)
+        if (d.data[j + 1] > 1.25 * Math.max(d.data[j + 2], d.data[j]) + 20) d.data[j + 3] = 0
+      ctx.putImageData(d, 0, 0)
+      beasts[offset + i] = c
+    }
   }
+  sprites.src = file
 }
-monsters.src = 'monsters.png'
+atlas('monsters.png', 0)
+atlas('tempest.png', 16)
+export function paintSprite(c, index) {
+  if (!c?.isConnected) return
+  if (!beasts[index]) return setTimeout(() => paintSprite(c, index), 120)
+  const ctx = c.getContext('2d')
+  ctx.clearRect(0, 0, c.width, c.height)
+  ctx.drawImage(beasts[index], 0, 0, c.width, c.height)
+}
+export const actor = (id) =>
+  '<canvas class="actor" aria-hidden="true" width="160" height="160" data-actor="' + id + '"></canvas>'
+export function paintActors(root) {
+  for (const c of root.querySelectorAll('[data-actor]')) paintSprite(c, 16 + Number(c.dataset.actor))
+}
 export function objectAt(s, map, x, y) {
   return map.objects.find((o) => o.x === x && o.y === y && !flag(s, o.k, o.id))
 }
@@ -351,7 +381,7 @@ export function draw(c, s, map, tick = 0, full = false, route = []) {
       )
     } else if (k === 'port') stamp(ctx, boat, x, y + 2)
     else if (k === 'elite' || k === 'boss') {
-      if (beasts.length)
+      if (beasts[4])
         ctx.drawImage(beasts[k === 'boss' ? 8 + ((s.r + (s.f === 9 ? 4 : 0)) % 8) : 4], x - 2, y - 4, 21, 21)
       else stamp(ctx, icons.sword, x, y)
     } else if (k === 'rune' || k === 'riddle' || k === 'tablet') {

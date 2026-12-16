@@ -1,6 +1,7 @@
+import { travelFoes, targets } from './tempest.js'
 import { chapters, fulfilled } from './quests.js'
-import { relics, relicById, onHunt } from './relics.js'
-import { activeCrew, gearRules, diceKit, rollHand, score, recruit, rules } from './dice.js'
+import { treasures, relicById, onHunt } from './relics.js'
+import { activeCrew, gearRules, diceKit, rollHand, score, pattern, recruit, rules } from './dice.js'
 import { applySkills } from './skills.js'
 export { branches, nodes, bonds } from './skills.js'
 import { region, zone, mark } from './world.js'
@@ -32,7 +33,7 @@ export const gear = {
   crown: ['Night crown', '00 20 01 11 21', 'hp', 40, 'Next to opal • +7 armor', 'crown'],
 }
 export const storyGoods = Object.keys(gear)
-for (const { id, name, shape, stat, base, link, linked } of relics) {
+for (const { id, name, shape, stat, base, link, linked } of treasures) {
   gear[id] = [name, shape, stat, base, 'Touch ' + gear[link][0] + ' • ' + rules[linked][1], id]
 }
 export const goods = Object.keys(gear)
@@ -242,7 +243,9 @@ export function encounter(s, kind = 'wild', id = 0, random = Math.random) {
   let hp = Math.round((12 + l * 3.2) * (boss ? (side ? 16 : 21 + s.r) : elite ? 11 : 6.4 + random() * 2))
   if (v) {
     const size = [4.4, 5.5, 10, 8, 13, 27][v.stage]
-    hp = Math.round((13 + l * 3.3) * size * (1 + r * 0.075) * (1 + v.heat * 0.22) * (onHunt(v) ? 1.35 : 1))
+    const challenge = v.calling ? [1, 1.3, 1.18, 1.42, 1.2, 1.25][v.stage] : 1
+    const route = v.route === 'secret' ? 1.5 : onHunt(v) ? 1.35 : 1
+    hp = Math.round((13 + l * 3.3) * size * challenge * (1 + r * 0.075) * (1 + v.heat * 0.22) * route)
   }
   s.battle = {
     kind,
@@ -264,6 +267,23 @@ export function encounter(s, kind = 'wild', id = 0, random = Math.random) {
         names[sprite],
     log: 'Tap a die to change it before acting.',
     startPots: s.pots,
+  }
+  if (v?.calling) {
+    const trick =
+      v.route === 'secret'
+        ? 'vault'
+        : v.stage === 1
+          ? v.firstFoe
+          : v.stage === 3
+            ? v.firstFoe === 'mimic'
+              ? 'pirate'
+              : 'mimic'
+            : null
+    if (trick) {
+      s.battle.trick = trick
+      s.battle.name = travelFoes[trick].name
+      if (trick === 'mimic') s.battle.copy = v.lastHand || [1, 2, 3]
+    }
   }
   rollHand(s, stats(s), random)
 }
@@ -338,7 +358,11 @@ export function intent(s) {
     'Drains life',
     'Night drain',
   ][r]
-  const shielded = i === 2 && !b.break && (t.pierce || 0) < 100
+  if (b.broken & 2) damage = Math.ceil(damage * 0.75)
+  if (b.trick === 'mimic') damage += Math.ceil(pattern(b.copy).sum * 0.35)
+  if (b.trick === 'vault' && b.dice.reduce((n, f) => n + f, 0) % 2 !== b.turn % 2)
+    damage = Math.ceil(damage * 1.5)
+  const shielded = i === 2 && !(b.broken & 4) && !b.break && (t.pierce || 0) < 100
   return {
     i,
     damage,
@@ -414,6 +438,10 @@ export function turn(s, k, rand = Math.random) {
   if (hand.hunt?.met) b.found = true
   // Preview uses a shallow battle copy. Defer persistent credit until victory.
   if (s.voyage && !fulfilled(s, r) && chapters[r].test(hand)) b.favor = true
+  const chain = hand.chain
+  const reflects = b.trick === 'mimic' && pattern(b.copy).name === hand.name
+  if ((b.trick === 'pirate' && b.ransom) || (b.trick === 'mimic' && !reflects)) b.passage = true
+  if (b.trick === 'mimic') b.copy = [...b.dice]
   const focused = b.fp === t.fp
   b.fp -= a[2]
   if (k === 'attack') {
@@ -439,7 +467,11 @@ export function turn(s, k, rand = Math.random) {
     dmg = [2.15 * t.atk, 2.4 * t.mag, 1.8 * t.atk, 1.65 * t.mag][s.c]
     if (!s.c) guard = 0.4
     spell = s.c % 2 === 1
-    if (s.c === 3) heal = 0.25
+    if (s.c === 3) {
+      heal = 0.25
+      // Petals guarantees one 2. Matching twos reward a healing build.
+      if (s.voyage && hand.counts[2]) dmg += t.hp * (hand.counts[2] === 1 ? 0.12 : 0.2)
+    }
   }
   if (k === 'bolt' || k === 'ice' || k === 'wave') {
     spell = true
@@ -451,13 +483,20 @@ export function turn(s, k, rand = Math.random) {
     heal = 0.4
     spell = true
   }
-  if (guest) {
-    const ally = a[4]
+  // A summoned art uses its normal shared cooldown and utility. Its strike
+  // follows the player's hit without replacing the player's spell or charge.
+  const summoned = !guest && dmg > 0 ? chain?.hero : undefined
+  let allyStrike = 0
+  if (guest || summoned != null) {
+    const ally = guest ? a[4] : summoned
     b.cd = (s.zones[ally].bond ? 4 : 5) - (t.chorus ? 1 : 0)
     if (t.script) b.fp += 2
-    dmg = [t.mag, t.mag * 2.25, t.mag, t.atk * 3, 0, t.atk, t.mag * 3, t.atk * 2][ally]
-    heal = [0.3, 0, 0, 0, 0.45, 0, 0, 0.35][ally]
-    spell = [0, 1, 2, 6].includes(ally)
+    const power = [t.mag, t.mag * 2.25, t.mag, t.atk * 3, 0, t.atk, t.mag * 3, t.atk * 2][ally]
+    if (guest) {
+      dmg = power
+      spell = [0, 1, 2, 6].includes(ally)
+    } else allyStrike = Math.round(power * (1 + (t.guest || 0) / 100))
+    heal += [0.3, 0, 0, 0, 0.45, 0, 0, 0.35][ally]
     if (ally === 1) b.break = 4
     if (ally === 2) stun = true
     if (ally === 4) b.fp = t.fp
@@ -484,7 +523,8 @@ export function turn(s, k, rand = Math.random) {
   const crit =
     dmg && ((t.comet && full) || (t.keen && b.hits % 4 === 0) || b.critRoll < (t.crit + (b.luck || 0)) / 100)
   if (t.steady && dmg) b.luck = crit ? 0 : (b.luck || 0) + 15
-  if (e.i === 2 && !spell && !b.break && k !== 'guard') dmg *= 0.5 + Math.min(100, t.pierce || 0) / 200
+  if (e.i === 2 && !spell && !(b.broken & 4) && !b.break && k !== 'guard')
+    dmg *= 0.5 + Math.min(100, t.pierce || 0) / 200
   if (t.shatter && k === 'attack') b.break = 3
   if (dmg) {
     dmg *= 1 + b.charge
@@ -495,7 +535,23 @@ export function turn(s, k, rand = Math.random) {
     if (t.gambler) b.fp += 2
     if (t.leech) heal += 0.08
   }
-  dmg = Math.round((dmg * hand.power) / 100)
+  const wasCalm = b.kind === 'boss' && b.hp > b.max / 2
+  const scale = reflects ? 0.5 : 1
+  const base = Math.round((dmg * hand.power * scale) / 100)
+  const hits = dmg && chain ? chain.hits.map((n) => Math.ceil(n * scale)) : []
+  if (allyStrike) hits.push(Math.ceil(allyStrike * scale))
+  dmg = base + hits.reduce((sum, x) => sum + x, 0)
+  if (chain?.freeze) {
+    stun = true
+    b.frozen = true
+  }
+  if (chain?.shatter && hits.length) b.frozen = false
+  if (chain?.risk) s.hp -= chain.risk
+  const part = b.aim && hand.goal?.met && dmg ? targets(r)[b.aim] : ''
+  if (part) {
+    b.broken = (b.broken || 0) | (1 << b.aim)
+    b.aim = 0
+  }
   b.dealt = dmg
   b.fp += hand.focus
   heal += hand.heal / 100
@@ -530,11 +586,45 @@ export function turn(s, k, rand = Math.random) {
     b.rose = true
     life = s.hp
   }
+  const transform = wasCalm && b.hp > 0 && b.hp <= b.max / 2
+  b.fx = {
+    base,
+    hits,
+    summoned,
+    spell,
+    crit: !!crit,
+    part,
+    transform,
+    reflects,
+    life,
+    guard,
+    stun,
+    risk: chain?.risk,
+    freeze: chain?.freeze,
+    shatter: chain?.shatter && !!hits.length,
+    summon: s.voyage?.calling === 'summoner' && !!hits.length,
+    broken: !!hand.goal?.met,
+    paid: b.paid,
+  }
   b.turn++
   if (b.cd) b.cd--
   if (b.break) b.break--
   b.log = [
-    hand.goal?.met ? 'Break!' : '',
+    transform ? 'Fury!' : '',
+    summoned != null
+      ? story[summoned].skill
+      : part
+        ? part + ' broken'
+        : hand.goal?.met
+          ? 'Break!'
+          : reflects
+            ? 'Copied!'
+            : chain?.freeze
+              ? 'Frozen!'
+              : hits.length
+                ? (chain.shatter ? 'Shatter' : 'Spirits') + ' ×' + hits.length
+                : '',
+    chain?.risk ? '−' + chain.risk + ' HP' : '',
     crit ? 'Critical!' : '',
     dmg ? 'Dealt ' + dmg : '',
     life ? 'Heal ' + life : '',

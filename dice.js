@@ -1,10 +1,12 @@
+import { combo, bloodPrice, canBleed, callingPowers } from './tempest.js'
 import { chapters, fulfilled } from './quests.js'
-import { relics, relicById, onHunt, huntGoal } from './relics.js'
+import { treasures, relicById, onHunt, huntGoal } from './relics.js'
 import { story } from './story.js'
 
 // Each source contributes a rule to the same hand. The descriptions displayed in
 // the tree, backpack, crew screen and battle come from this table.
 export const rules = {
+  ...callingPowers,
   spin: ['Spin', 'Add 2. Wrap from 6 to 1.'],
   ebb: ['Ebb', 'Subtract 2. Wrap from 1 to 6.'],
   left: ['Trace', 'Copy the die to the left. Wrap at the start.'],
@@ -49,7 +51,7 @@ export const rules = {
   three: ['Trident', 'Triples add 75% damage.'],
 }
 export const gearRules = {
-  ...Object.fromEntries(relics.map((r) => [r.id, r.rule])),
+  ...Object.fromEntries(treasures.map((r) => [r.id, r.rule])),
   blade: 'flip',
   rod: 'double',
   bow: 'mirror',
@@ -207,7 +209,7 @@ export function diceKit(s, t) {
     edits,
     stars,
     links,
-    rolls: Math.max(1, 2 + (effects.reroll || 0) - (v?.heat >= 2 ? 1 : 0)),
+    rolls: Math.max(1, 2 + (effects.reroll || 0) - (v?.heat >= 2 ? 1 : 0) - (effects.shadow || 0)),
     changes: 1 + repeats + (effects.craft || 0) + (links >= 2 ? 1 : 0),
   }
 }
@@ -220,8 +222,14 @@ export function rollHand(s, t, rand = Math.random) {
   const base = s.voyage
     ? 3 + Math.floor(s.voyage.stage / 2)
     : 3 + Number(b.kind !== 'wild') + Number(b.kind === 'boss')
-  const count = Math.min(6, base + (b.turn ? 0 : kit.effects.echo || 0))
+  const count = Math.min(6, base + (kit.effects.wildwind || 0) + (b.turn ? 0 : kit.effects.echo || 0))
   b.dice = Array.from({ length: count }, () => roll(rand))
+  if (b.trick === 'pirate') {
+    b.stolen = Math.max(...b.dice)
+    b.dice.splice(b.dice.indexOf(b.stolen), 1)
+    b.ransom = 0
+  }
+  if (s.voyage?.calling === 'bloodKnight') b.paid = 0
   b.selected = b.dice.indexOf(Math.min(...b.dice))
   b.rerolls = kit.rolls
   b.edits = kit.changes
@@ -237,7 +245,13 @@ export function changeDie(s, t, key, rand = Math.random) {
   if (!b?.hp || !s.hp || !b.dice?.[b.selected]) return false
   const kit = diceKit(s, t),
     i = b.selected
-  if (key === 'reroll') {
+  if (key === 'blood') {
+    if (!canBleed(s, t)) return false
+    b.undo.push({ dice: [...b.dice], selected: i, paid: 0, blood: true })
+    b.paid = bloodPrice(t)
+    s.hp -= b.paid
+    b.dice[i] = 6
+  } else if (key === 'reroll') {
     if (!b.rerolls) return false
     b.undo = []
     b.rerolls--
@@ -258,8 +272,10 @@ export function changeDie(s, t, key, rand = Math.random) {
 export function undoEdit(s) {
   const b = s.battle
   if (!s.hp || !b?.hp || !b.undo?.length) return false
-  Object.assign(b, b.undo.pop())
-  b.edits++
+  const { blood, ...previous } = b.undo.pop()
+  if (blood) s.hp += b.paid
+  else b.edits++
+  Object.assign(b, previous)
   return true
 }
 export function pattern(d) {
@@ -330,7 +346,8 @@ export function score(s, t) {
   effect('three', top >= 3 && 75)
   effect('high', sum >= 16 && 35)
   effect('thrift', b.rerolls * 8)
-  effect('chase', (kit.rolls - b.rerolls) * 9)
+  effect('shadow', 60)
+  effect('chase', (kit.rolls - b.rerolls - (b.ransom || 0)) * 9)
   effect('cinders', c[1] && c[6] && 45)
   const interlock = pairs >= 2 || top >= 4
   effect('gears', interlock && 40)
@@ -344,6 +361,13 @@ export function score(s, t) {
   effect('shower', run >= 3 && 24, 'block')
   effect('glide', !pairs && 20, 'block')
   if (goal?.met) record('block', 'Boss break', 50)
+  const chain = combo(s, t, kit, hand, record)
+  const matched = b.trick === 'vault' && sum % 2 === b.turn % 2
+  if (matched) {
+    record('power', 'Queen’s wager', 65)
+    record('block', 'Queen’s wager', total.block)
+  }
+  if (b.broken & 4) record('power', 'Exposed core', 40)
   const cap = goal?.met ? 90 : 75
   if (total.block > cap) record('block', 'Block limit', cap - total.block)
   effect('bloom', c[2] * 3, 'heal')
@@ -352,12 +376,12 @@ export function score(s, t) {
   effect('focus', c[3], 'focus')
   effect('flow', run >= 3 && 2, 'focus')
   effect('gears', interlock && 2, 'focus')
-  return { ...hand, ...total, lines, goal, hunt }
+  return { ...hand, ...total, lines, goal, hunt, chain, matched }
 }
 
 // A guardian changes its weakness at half life. Check the pre-action HP so
 // crossing the threshold never moves the goal while the player edits a hand.
-function weakness(s, { counts: c, run, pairs, top, sum }) {
+export function weakness(s, { counts: c, run, pairs, top, sum }, target = s.battle.aim) {
   const b = s.battle
   if (b.kind !== 'boss') return null
   const even = c[2] + c[4] + c[6]
@@ -371,6 +395,6 @@ function weakness(s, { counts: c, run, pairs, top, sum }) {
     ['4 in a row', run >= 4],
     ['23+ pips', sum >= 23],
   ]
-  const id = ((b.sprite % 8) + (b.hp <= b.max / 2 ? 3 : 0)) % 8
+  const id = ((b.sprite % 8) + (target || (b.hp <= b.max / 2 ? 3 : 0))) % 8
   return { label: goals[id][0], met: goals[id][1] }
 }
