@@ -511,7 +511,7 @@ export function voyageView(ui) {
         ),
     )
   }
-  function forge(chosen) {
+  function forge(chosen, returnToPack) {
     const s = state(),
       it = chosen || s.items.find(ready) || s.items[0]
     const id = it.id,
@@ -521,7 +521,7 @@ export function voyageView(ui) {
       if (fn(s, it)) {
         save()
         ding()
-        forge(it)
+        forge(it, returnToPack)
       }
     }
     const other = goods.filter((k) => !s.items.some((i) => i.id === k))
@@ -561,7 +561,7 @@ export function voyageView(ui) {
           s.items.map((j) =>
             label(
               lootIcon(j.id) + (ready(j) ? '<b>+</b>' : ''),
-              () => forge(j),
+              () => forge(j, returnToPack),
               it === j ? 'selected' : '',
               name(j.id),
             ),
@@ -586,7 +586,12 @@ export function voyageView(ui) {
             ) +
             '</details>'
           : '') +
-        (!s.voyage ? btn('Visit outfitter', shop) : ''),
+        (returnToPack
+          ? btn('Back to pack', () => returnToPack(it))
+          : !s.voyage
+            ? btn('Visit outfitter', shop)
+            : ''),
+      returnToPack ? () => returnToPack(it) : close,
     )
   }
   function guide(back = close) {

@@ -1,6 +1,6 @@
 import { soundtrack } from './score.js'
 import { checkpoint } from './pacing.js'
-import { markChart, legends } from './tides.js'
+import { showPack } from './pack-view.js'
 import { impact, victoryTime } from './impact.js'
 import { voyageView } from './voyage-view.js'
 import { describe, gearRules, recruit } from './dice.js'
@@ -24,21 +24,11 @@ import {
 import {
   firstRoll,
   migrate,
-  upgradeCost,
-  gearPower,
-  tiers,
-  fusionCost,
-  upgrade,
   classes,
   gear,
   storyGoods,
-  labels,
   bagSizes,
   costs,
-  specials,
-  valid,
-  cells,
-  shape,
   give,
   newGame,
   stats,
@@ -376,7 +366,7 @@ function help(back = close) {
     [
       'bag',
       'Pack and Forge',
-      'Only packed gear grants bonuses. Select gear from the grid or reserve. Rotate it, then tap the top left of its new space. Stow gear to free up cells. Gold cells add half the base power.',
+      'Only packed gear grants bonuses. Drag gear onto the grid or select a piece, tap a + and confirm with Place. Find fit suggests a spot for reserve gear. Stow frees up space. Gold cells add half the base power.',
       'Check the link description and fit the matching pieces edge to edge. Two links grant another die edit. Buy more space at the outfitter.',
       'Choose your boss drop at port. The Forge spends gems for upgrades and spare copies for fusion. A + means at least one piece is ready to fuse.',
     ],
@@ -1021,14 +1011,14 @@ function travel(r) {
 function money() {
   return '<div class="funds">' + icon('gem') + s.gems + ' gems　' + icon('crown') + s.gold + ' gold</div>'
 }
-function shop() {
+function shop(back = close) {
   let cost = costs[s.bag],
     buy = (price, fn) => {
       s.gold -= price
       fn()
       save()
       ding()
-      shop()
+      shop(back)
     }
   panel(
     'Island outfitter',
@@ -1055,182 +1045,41 @@ function shop() {
           )
         })
         .join('') +
-      line('Tonics', s.pots),
+      line('Tonics', s.pots) +
+      (back !== close ? btn('Back to pack', back) : ''),
+    back,
   )
 }
-let selected = 0,
-  rotation = 0
 function pack() {
-  const found = s.voyage?.report?.relic
-  select(
-    found
-      ? Math.max(
-          0,
-          s.items.findIndex((it) => it.id === found),
-        )
-      : 0,
-  )
-}
-function select(i) {
-  selected = i
-  rotation = s.items[i].rot
-  packing()
-}
-function packing() {
-  const it = s.items[selected],
-    id = it.id,
-    [name, , attr, , desc] = gear[id],
-    t = stats(s),
-    [w, h] = bagSizes[s.bag],
-    price = upgradeCost(s, it)
-  function update() {
-    if (markChart(s)) toast('The treasures align • Visit Home')
-    s.hp = Math.min(s.hp, stats(s).hp)
-    save()
-    select(selected)
-  }
-  let board = ''
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      let i = s.items.findIndex((j) => cells(j).some(([u, v]) => x === u && y === v)),
-        hot = specials(s).some(([u, v]) => x === u && y === v)
-      let occupied = i >= 0
-      let piece = occupied ? s.items[i] : null
-      let isFirst = occupied && cells(piece)[0].join() === x + ',' + y
-      board += btn(
-        isFirst ? icon(gear[piece.id][5]) : hot ? '✦' : '',
-        () => {
-          if (occupied && i !== selected && !valid(s, it, x, y, rotation)) return select(i)
-          if (!valid(s, it, x, y, rotation)) return toast('No room here • Try rotating')
-          Object.assign(it, { x, y, rot: rotation })
-          update()
-        },
-        'cell ' +
-          (occupied ? 'filled color' + (i % 6) : '') +
-          (i === selected ? ' active' : '') +
-          (hot ? ' hot' : ''),
-        'aria-label="' + (occupied ? gear[piece.id][0] : 'Place') + ' ' + (x + 1) + ',' + (y + 1) + '"',
-      )
-    }
-  let preview = shape(id, rotation)
-    .map(([x, y]) => '<i style="left:' + x * 11 + 'px;top:' + y * 11 + 'px"></i>')
-    .join('')
-  const inventory = (reserve) =>
-    s.items
-      .map((j, i) =>
-        j.x < 0 === reserve
-          ? btn(
-              icon(gear[j.id][5]),
-              () => select(i),
-              i === selected ? 'selected' : '',
-              'aria-label="' + gear[j.id][0] + '"',
-            )
-          : '',
-      )
-      .join('')
-  panel(
-    'Backpack',
-    money() +
-      (s.party.includes(8) && s.wins % 4 === 1
-        ? '<div class="asleep">' + icon('mochi') + ' Mochi is asleep in the pocket. <b>z Z</b></div>'
-        : '') +
-      (tips()
-        ? '<small class="coach-note">Only packed gear changes your dice. Tap a piece to see its powers. Stow it to free up space.</small>'
-        : '') +
-      '<div class="stats">' +
-      Object.entries(labels)
-        .map(([k, l]) => '<div><b>' + t[k] + '</b>' + l + '</div>')
-        .join('') +
-      '</div>' +
-      '<div class="grid" style="--w:' +
-      w +
-      '">' +
-      board +
-      '</div>' +
-      '<div class="item"><div class="preview">' +
-      preview +
-      '</div><div><b>' +
-      tiers[it.tier] +
-      ' ' +
-      (id === 'argument' && s.tide.vow === 'mercy' ? '✦ ' + name : name) +
-      ' +' +
-      it.lv +
-      '</b>　+' +
-      (t.bonus[id] || gearPower(it)) +
-      ' ' +
-      labels[attr] +
-      '<small>' +
-      (t.links[id] ? '✓ Linked • ' : '') +
-      desc +
-      '</small><small class="dice-rule">' +
-      describe(gearRules[id]) +
-      (legends[id]
-        ? '</small><small>' +
-          (it.use >= 12 ? 'Awakened ✓' : (it.use || 0) + '/12 wins') +
-          ' • ' +
-          (id === 'argument'
-            ? (it.use >= 12 ? '+0.34' : '+0.22') + ' per charge'
-            : id === 'glass'
-              ? (it.use >= 12 ? '+3' : '+2') + ' per item'
-              : (it.use >= 12 ? '23%' : '15%') + ' block') +
-          (id === 'cup'
-            ? (t.thirst ? ' • Thirst ✓' : '') + (t.cupGuard ? ' • Block ✓' : '')
-            : ' • ' + (t[id + 'Count'] || 0) + ' aligned')
-        : '') +
-      '</small></div></div>' +
-      row(
-        btn('Rotate', () => {
-          rotation = (rotation + 1) % 4
-          packing()
-        }),
-        btn(
-          'Stow',
-          it.x >= 0
-            ? () => {
-                it.x = -1
-                update()
-              }
-            : null,
-        ),
-        primary(
-          it.lv === 5 ? 'Max' : icon('gem') + price + ' ↑',
-          it.lv < 5 && s.gems >= price
-            ? () => {
-                upgrade(s, it)
-                ding()
-                update()
-              }
-            : null,
-        ),
-      ) +
-      btn('Layouts & sets', () => views.harbor.layouts(() => select(selected))) +
-      btn('Forge • ' + (fusionCost(it) ? it.copies + '/' + fusionCost(it) + ' copies' : 'Mythic'), () =>
-        views.forge(it),
-      ) +
-      '<small>Pick gear, rotate, then tap its top-left position. Gold cells boost base stats by ' +
-      (50 + (t.hot || 0)) +
-      '%.' +
-      (t.corners ? ' Diagonal links active.' : '') +
-      (t.seams ? ' Opposite edges connect.' : '') +
-      (t.linkDamage ? ' +' + t.linkDamage + '% damage from links.' : '') +
-      '</small>' +
-      tag('Packed') +
-      '<div class="tray">' +
-      inventory(false) +
-      '</div>' +
-      tag('Reserve • inactive') +
-      '<div class="tray">' +
-      (inventory(true) || 'Empty') +
-      '</div>' +
-      (s.voyage
-        ? ''
-        : btn('Visit outfitter', () => {
-            if (!s.sailing) enter(s.r, 0)
-            shop()
-          })),
+  showPack(s, {
+    btn,
+    panel,
     close,
-    'packing' + (s.tide.vow === 'mercy' ? ' blooming' : ''),
-  )
+    save,
+    tag,
+    line,
+    tone,
+    ding,
+    toast,
+    prune,
+    layouts: views.harbor.layouts,
+    forge: views.forge,
+    outfitter: (back) => {
+      if (!s.sailing && s.f) {
+        return panel(
+          'Return to town?',
+          '<p>The outfitter is in town. You’ll leave this area and return to the square.</p>' +
+            primary('Visit outfitter', () => {
+              enter(s.r, 0)
+              shop(back)
+            }) +
+            btn('Back to pack', back),
+          back,
+        )
+      }
+      shop(back)
+    },
+  })
 }
 function tree(trial = false) {
   const state = trial ? { perks: [], points: 45 } : s

@@ -337,7 +337,6 @@ header,
 .line,
 .status,
 .tag,
-.item,
 .funds {
   display: flex;
   align-items: center;
@@ -617,88 +616,6 @@ nav img.sprite {
 .funds {
   justify-content: center;
   color: #fff3a6;
-}
-.stats {
-  display: flex;
-  justify-content: space-between;
-  font-size: 16px;
-  text-align: center;
-}
-.stats b {
-  display: block;
-  font-size: 21px;
-}
-.grid {
-  display: grid;
-  width: min(100%, calc(var(--w) * 56px));
-  grid-template-columns: repeat(var(--w), 1fr);
-  align-self: center;
-  background: var(--ink);
-  border: 3px solid var(--ink);
-  border-radius: 6px;
-  gap: 2px;
-}
-.cell {
-  min-height: 0;
-  aspect-ratio: 1;
-  padding: 0;
-  border: 0;
-  background: #172d51;
-  box-shadow: inset 0 0 0 2px #34517d;
-  font-size: 23px;
-  border-radius: 3px;
-}
-.filled {
-  background: #6d5793;
-}
-.color1 {
-  background: #247377;
-}
-.color2 {
-  background: #3d60a4;
-}
-.color3 {
-  background: #924e51;
-}
-.color4 {
-  background: #967044;
-}
-.color5 {
-  background: #418153;
-}
-.hot {
-  box-shadow: inset 0 0 0 2px #edb644;
-  color: #ffcd53;
-}
-.active {
-  outline: 2px solid white;
-  outline-offset: -4px;
-}
-.preview {
-  position: relative;
-  width: 34px;
-  height: 34px;
-  flex-shrink: 0;
-}
-.preview i {
-  position: absolute;
-  background: var(--gold);
-  width: 10px;
-  height: 10px;
-}
-.item {
-  justify-content: flex-start;
-  font-size: 19px;
-}
-.packing article {
-  gap: 7px;
-}
-.packing button {
-  font-size: 16px;
-  gap: 4px;
-}
-.packing .cell img {
-  width: 72%;
 }
 .tray {
   display: flex;
