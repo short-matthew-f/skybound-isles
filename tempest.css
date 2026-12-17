@@ -56,7 +56,7 @@
   width: auto;
 }
 .calling small {
-  font-size: 18px;
+  font-size: 16px;
   margin-top: 4px;
   text-wrap: balance;
 }
@@ -144,7 +144,7 @@
   border: none;
   box-shadow: inset -2px 2px #e89874;
   border-radius: 0 7px 0 0;
-  font: 19px/1 Text;
+  font: 650 16px/1.12 var(--body);
   z-index: 3;
   filter: none;
 }
@@ -168,7 +168,7 @@
 .roll-fight .calling-bar {
   min-height: 34px;
   padding: 4px 6px;
-  font: 18px/1 Text;
+  font: 550 16px/1.1 var(--body);
   white-space: nowrap;
   color: #cbfaff;
   border: none;
@@ -303,7 +303,7 @@
   display: grid;
   place-items: center;
   z-index: 5;
-  font: clamp(11px, 3.7vw, 17px) Retro;
+  font: 700 clamp(15px, 4.4vw, 20px) / 1.12 var(--heading);
   text-shadow:
     2px 2px #101532,
     -2px -2px #101532,
@@ -313,7 +313,7 @@
   animation: pop 0.38s steps(6) both;
 }
 .impact-label strong {
-  font: clamp(17px, 5vw, 22px) Retro;
+  font: 800 clamp(24px, 7.2vw, 32px) / 1 var(--body);
   color: white;
   text-shadow: inherit;
   margin-top: 5px;

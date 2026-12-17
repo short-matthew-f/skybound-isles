@@ -1,21 +1,23 @@
 @font-face {
-  font-family: Pixel;
-  src: url(pixelify-sans.woff2);
+  font-family: 'Source Sans 3';
+  src: url(source-sans-3.woff2) format('woff2');
+  font-weight: 200 900;
+  font-display: swap;
 }
 @font-face {
-  font-family: Pixel;
-  src: url(bold.woff2);
+  font-family: 'Chakra Petch';
+  src: url(chakra-petch-bold.woff2) format('woff2');
   font-weight: 700;
+  font-display: swap;
 }
 @font-face {
   font-family: Retro;
-  src: url(press-start-2p.woff2);
-}
-@font-face {
-  font-family: Text;
-  src: url(vt323.woff2);
+  src: url(press-start-2p.woff2) format('woff2');
+  font-display: swap;
 }
 :root {
+  --body: 'Source Sans 3', -apple-system, system-ui, sans-serif;
+  --heading: 'Chakra Petch', var(--body);
   --ink: #101936;
   --gold: #ffcf50;
   --paper: #fff8d9;
@@ -35,9 +37,7 @@
   overscroll-behavior: none;
   color-scheme: dark;
   background: var(--deep);
-  font:
-    20px/1.13 Text,
-    monospace;
+  font: 500 18px/1.2 var(--body);
   color: var(--paper);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -128,9 +128,7 @@ body {
   justify-content: center;
 }
 button {
-  font:
-    700 18px/1.1 Pixel,
-    monospace;
+  font: 700 18px/1.15 var(--heading);
   min-height: 44px;
   touch-action: manipulation;
   cursor: pointer;
@@ -148,12 +146,12 @@ button {
     inset 0 0 0 2px #587fb0,
     inset 0 -5px #172b56,
     0 2px var(--ink);
-  text-shadow: 0 2px #101936;
+  text-shadow: 0 1px #101936;
   width: 100%;
   transition: filter 0.1s;
 }
 button:disabled {
-  opacity: 0.48;
+  opacity: 0.65;
   cursor: default;
 }
 button:active:not(:disabled) {
@@ -176,7 +174,7 @@ button.primary {
     inset 0 5px #fff6b2,
     inset 0 -6px #dc7224,
     0 2px var(--ink);
-  text-shadow: 0 2px #ffe573;
+  text-shadow: none;
 }
 img,
 canvas {
@@ -228,7 +226,7 @@ canvas {
 }
 .menu button {
   height: clamp(50px, 7.6vh, 72px);
-  font: 400 clamp(13px, 2.1vh, 19px) / 1 Retro;
+  font: 700 clamp(18px, 2.7vh, 24px) / 1.1 var(--heading);
   padding: 0;
   border: 4px solid var(--ink);
   border-radius: 0;
@@ -280,7 +278,7 @@ canvas {
   }
   .menu button {
     height: clamp(46px, 6.9vh, 66px);
-    font-size: clamp(13px, 3.5vw, 17px);
+    font-size: clamp(18px, 5.4vw, 23px);
   }
   .menu:has(button:nth-child(3)) {
     bottom: calc(2% + var(--bottom));
@@ -367,23 +365,24 @@ article > * {
 h2,
 strong {
   margin: 0;
-  font: 700 24px/1 Pixel;
+  font: 700 23px/1.12 var(--heading);
   color: var(--paper);
-  text-shadow: 0 2px var(--ink);
+  text-shadow: 0 1px var(--ink);
 }
 p {
   margin: 3px 0 7px;
-  line-height: 1.15;
-  font-size: 22px;
+  line-height: 1.35;
+  font-size: 18px;
 }
 small {
-  font: 18px/1 Text;
-  color: #bfdff7;
+  font: 500 16px/1.24 var(--body);
+  color: #d2eaff;
   display: block;
   text-shadow: none;
 }
 button.primary small {
-  color: #663728;
+  color: #4c2518;
+  font-weight: 600;
 }
 b,
 .tag {
@@ -391,11 +390,11 @@ b,
 }
 .tag {
   margin-top: 5px;
-  font: 700 18px/1.15 Pixel;
+  font: 700 18px/1.15 var(--heading);
 }
 .speech {
-  font-size: 24px;
-  line-height: 1.22;
+  font-size: 20px;
+  line-height: 1.35;
   padding: 6px 0;
 }
 .dialogue {
@@ -436,7 +435,7 @@ button.selected {
   border-bottom: 2px solid #42649c;
 }
 .entry p {
-  font-size: 19px;
+  font-size: 17px;
   color: #c1e0ff;
 }
 #notice {
@@ -486,7 +485,7 @@ button.selected {
 .status {
   justify-content: flex-start;
   color: #c9edff;
-  font-size: 19px;
+  font-size: 17px;
 }
 .status img,
 .line img {
@@ -512,7 +511,8 @@ button.selected {
 .mission {
   text-align: center;
   color: #ffdf72;
-  font-size: 21px;
+  font-size: 19px;
+  font-weight: 600;
 }
 .controls {
   display: flex;
@@ -561,9 +561,10 @@ nav {
 }
 nav button {
   flex-direction: column;
-  font: 20px Text;
+  min-width: max-content;
+  font: 650 16px/1.13 var(--body);
   gap: 1px;
-  padding: 6px 0 8px;
+  padding: 6px 4px 8px;
 }
 nav img.sprite {
   width: 26px;
@@ -603,8 +604,8 @@ nav img.sprite {
     font-size: 18px;
   }
   nav button {
-    padding: 5px 0;
-    font-size: 17px;
+    padding: 5px 4px;
+    font-size: 15px;
   }
   nav img.sprite {
     width: 22px;
@@ -973,7 +974,7 @@ nav img.sprite {
   padding: 0;
 }
 .constellation-section {
-  font: 700 clamp(12px, 3.7vw, 16px) / 1 Pixel;
+  font: 700 clamp(12px, 3.7vw, 16px) / 1 var(--heading);
 }
 .constellation-section span {
   position: absolute;
@@ -1006,7 +1007,7 @@ nav img.sprite {
 }
 .sky-section small {
   color: #f8f5e0;
-  font: 16px Text;
+  font: 550 15px/1.15 var(--body);
 }
 .sky-section img {
   width: 24px;
@@ -1082,7 +1083,7 @@ nav img.sprite {
   color: var(--gold);
 }
 .talent i {
-  font: 14px/1.12 monospace;
+  font: 700 14px/1.12 var(--body);
   background: var(--ink);
   border-radius: 4px;
   min-width: 15px;
@@ -1117,7 +1118,7 @@ nav img.sprite {
 .bond-label {
   text-align: center;
   color: var(--gold);
-  font: 700 18px Pixel;
+  font: 700 18px var(--heading);
   padding: 6px 0;
 }
 .bond-node {
@@ -1191,7 +1192,7 @@ nav img.sprite {
     font-size: 17px;
   }
   .skill-needs button {
-    font: 17px Text;
+    font: 650 15px/1.15 var(--body);
   }
 }
 
@@ -1201,8 +1202,8 @@ nav img.sprite {
   white-space: nowrap;
   background: #0b1834;
   border-radius: 4px;
-  font: 16px/0.84 Text;
-  color: #c2d4ee;
+  font: 600 13px/1.04 var(--body);
+  color: #dfedff;
   padding: 1px 2px;
 }
 .talent:is(.owned, .picked) small {
@@ -1233,7 +1234,7 @@ nav img.sprite {
 }
 @media (max-width: 380px) {
   .talent small {
-    font-size: 15px;
+    font-size: 12px;
     padding: 1px;
   }
   .tree-tools button {

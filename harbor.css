@@ -24,11 +24,11 @@
   gap: 10px;
 }
 .harbor .line {
-  font-size: 21px;
+  font-size: 18px;
 }
 .harbor article small {
-  font-size: 19px;
-  line-height: 1.08;
+  font-size: 16px;
+  line-height: 1.25;
 }
 .harbor article .tag {
   margin: 0;
@@ -165,7 +165,7 @@ button.sea-chart img {
   max-width: none;
 }
 button.sea-chart span {
-  font: 18px/1 Text;
+  font: 550 16px/1.15 var(--body);
   position: absolute;
   bottom: 2px;
   background: #0a2044ef;
@@ -219,19 +219,19 @@ button.sea-chart span {
     inset 0 0 0 2px #9977cb,
     inset 0 -5px #211939;
   color: #ebd3ff;
-  font: 19px/1 Text;
+  font: 650 16px/1.1 var(--body);
 }
 .dice-head:has(.tricks) .hand-line strong {
   font-size: clamp(15px, 4.5vw, 21px);
 }
 .dice-head:has(.tricks) .hand-line b {
-  font-size: clamp(11px, 3.25vw, 15px);
+  font-size: clamp(17px, 5.1vw, 22px);
 }
 .dice-head .hand-line {
   gap: 2px;
 }
 .dice-head .show-hand small {
-  font-size: clamp(15px, 4.25vw, 18px);
+  font-size: clamp(15px, 4vw, 17px);
 }
 .cube.etched {
   border-color: #cf91ff;
@@ -245,7 +245,7 @@ button.sea-chart span {
   right: -4px;
   color: #fff1a8;
   width: 17px;
-  font: 16px/17px Text;
+  font: 700 16px/17px var(--body);
   border-radius: 5px;
   z-index: 4;
 }
@@ -374,7 +374,7 @@ button.sea-chart span {
   pointer-events: none;
   white-space: nowrap;
   z-index: 7;
-  font: clamp(10px, 3vw, 14px) Retro;
+  font: 700 clamp(14px, 4.1vw, 18px) / 1.1 var(--heading);
   color: #fff68c;
   background: #312060ed;
   border: 2px solid #ffd766;
@@ -411,7 +411,7 @@ button.sea-chart span {
   color: #2a1844;
   border-radius: 3px;
   padding: 3px;
-  font: 16px/1 Text;
+  font: 700 16px/1 var(--body);
   text-shadow: none;
   animation: chime 0.55s steps(6) both;
 }
@@ -474,7 +474,7 @@ button.sea-chart span {
     margin: 6px 0 10px;
   }
   .roll-fight .log {
-    max-height: 30px;
+    max-height: 2.32em;
     overflow: auto;
   }
   .roll-fight .dice-head .show-hand small {
@@ -497,7 +497,7 @@ button.sea-chart span {
   display: block;
   color: #432841;
   margin-top: 5px;
-  font: 19px/1 Text;
+  font: 650 16px/1.1 var(--body);
 }
 .panel .leave-run {
   color: #ffb7a7;
@@ -512,7 +512,7 @@ details.optional summary {
   border-block: 1px solid #4e6c94;
   color: #94ecff;
   cursor: pointer;
-  font: 700 18px Pixel;
+  font: 700 18px var(--heading);
 }
 details.optional[open] {
   display: flex;
@@ -539,22 +539,22 @@ details.optional[open] {
   display: block;
   margin-bottom: 5px;
   color: #94ffea;
-  font: 18px Text;
+  font: 650 16px/1.15 var(--body);
 }
 .guided .calling.suggested small {
   text-wrap: pretty;
-  font: 20px/1 Text;
+  font: 550 17px/1.18 var(--body);
 }
 .guided .alternatives {
   grid-column: 1/-1;
-  font: 19px Text;
+  font: 600 16px/1.1 var(--body);
   color: #c3e3ff;
   margin-top: 5px;
 }
 .guided .calling:not(.suggested) {
   background: #152c51;
   justify-content: center;
-  font: 700 clamp(15px, 4.6vw, 20px) Pixel;
+  font: 700 clamp(15px, 4.2cqw, 19px) var(--body);
   padding: 7px 1px 10px;
 }
 .guided .calling:not(.suggested) .actor {
@@ -572,7 +572,7 @@ details.optional[open] {
 }
 .console .options-row button,
 .console .rest-row button {
-  font: 20px Text;
+  font: 650 17px/1.1 var(--body);
   padding: 4px 1px;
   min-height: 44px;
 }
@@ -621,12 +621,12 @@ details.optional[open] {
 }
 
 .console .after-voyage button {
-  font: 700 17px Pixel;
+  font: 700 17px var(--heading);
   padding: 5px 1px;
 }
 .port .sail-row .repeat-run {
   width: 24%;
-  font: 20px Text;
+  font: 650 17px/1.1 var(--body);
   padding: 4px;
 }
 .port .first-timber {
@@ -637,7 +637,7 @@ details.optional[open] {
     inset 0 0 0 2px #51c8b4,
     inset 0 -5px #0b383e;
   color: #a6ffce;
-  font: 21px Text;
+  font: 650 18px/1.1 var(--body);
 }
 .port .first-timber img {
   width: 23px;

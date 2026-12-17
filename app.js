@@ -540,7 +540,7 @@ function render() {
     loc() +
     '</strong><div class="status">Lv ' +
     s.lv +
-    '　' +
+    '\u2003' +
     hp(t) +
     '</div></div>' +
     mini('map', 'Area map', areaMap) +
@@ -1000,7 +1000,9 @@ function travel(r) {
       a.areas
         .map((name, i) =>
           (i < 6 && z.active && i <= z.clear) || (i >= 6 && z.quests[2] && i <= 6 + z.extra)
-            ? btn(name + '　' + ((i < 6 ? i < z.clear : i < 6 + z.extra) ? '✓' : '▸'), () => enter(r, i + 1))
+            ? btn(name + '\u2003' + ((i < 6 ? i < z.clear : i < 6 + z.extra) ? '✓' : '▸'), () =>
+                enter(r, i + 1),
+              )
             : '',
         )
         .join('') +
@@ -1009,7 +1011,7 @@ function travel(r) {
   )
 }
 function money() {
-  return '<div class="funds">' + icon('gem') + s.gems + ' gems　' + icon('crown') + s.gold + ' gold</div>'
+  return '<div class="funds">' + icon('gem') + s.gems + ' gems\u2003' + icon('crown') + s.gold + ' gold</div>'
 }
 function shop(back = close) {
   let cost = costs[s.bag],

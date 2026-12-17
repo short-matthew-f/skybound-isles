@@ -268,7 +268,7 @@ function sector(s, i, focus, btn, choose) {
     edges +
     '</svg>' +
     buttons +
-    '</div><div class="section-key">∨ Either route　 ◆ Both　 ★ Final</div>' +
+    '</div><div class="section-key">∨ Either route\u2003 ◆ Both\u2003 ★ Final</div>' +
     '<div class="bond-label">Shared powers</div><div class="bond-grid">' +
     bonds +
     '</div>'

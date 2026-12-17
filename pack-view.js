@@ -60,12 +60,51 @@ function emblem(it) {
 
 // The inspector gives the short version. The expanded card always uses
 // the full descriptions shared with the dice guide and combat system.
+const briefRules = {
+  flip: 'Opposite die face',
+  double: 'Double up to 6',
+  mirror: 'Copy die on right',
+  bloom: 'Set to 2 • Heal 3% per 2',
+  guard: 'Each 1 blocks 16%',
+  drain: 'Matches heal 5%',
+  fours: 'Each 4 blocks 10%',
+  fang: '+18% damage per 5',
+  focus: '+1 FP per 3',
+  ward: 'Matches block 18%',
+  run: '3 in a row, +45% dmg',
+  echo: '+1 die on turn 1 (max 6)',
+  split: 'Turn a 6 into two 3s',
+  spin: 'Add 2 • Wrap past 6',
+  ebb: 'Subtract 2 • Wrap below 1',
+  left: 'Copy die on left',
+  cinders: '1 and 6 • +45% damage',
+  shower: '3 in a row, block 24%',
+  gears: '2 pairs, +40%, +2 FP',
+  glide: 'All different • 20% block',
+  moon: '21 pips, +100% & heal',
+  chase: '+9% dmg per reroll',
+  pair: 'Matches deal +25%',
+  wrath: 'Spend charges on 6',
+  rewind: 'Undo 1 turn per fight',
+  thirst: 'Near a weapon, heals hit',
+}
+const briefEffects = {
+  boots: 'Fewer battles on foot',
+  lens: 'Reveals hidden caches',
+  ring: 'Next to blade • Drain 10%',
+  lamp: 'Near staff • Guard for +1 FP',
+  wave: 'Tsunami • 3× magic for 4 FP',
+  argument: 'Reroll below 6 to charge',
+  glass: 'Share columns for magic',
+  cup: 'Next to armor • Gain block',
+}
 function effect(it, t) {
   const id = it.id,
     relic = relicById[id]
   if (relic) return (t.links[id] ? '✓ ' : '') + gear[relic.link][0] + ' • ' + rules[relic.linked][0]
-  if (t.links[id]) return '✓ ' + gear[t.links[id]][0] + ' • ' + gear[id][4].split(' • ').at(-1)
-  return gear[id][4]
+  const summary = briefEffects[id] || gear[id][4]
+  if (t.links[id]) return '✓ ' + gear[t.links[id]][0] + ' • ' + summary.split(' • ').at(-1)
+  return summary
 }
 function silhouette(id, rot) {
   const p = shape(id, rot)
@@ -110,13 +149,13 @@ function summary({ t, kit, free }, base) {
     values +
     '</span><span class="pack-totals">' +
     free +
-    ' free　<span>✦ +' +
+    ' free\u2003<span>✦ +' +
     (50 + (t.hot || 0)) +
-    '%</span>　' +
+    '%</span>\u2003' +
     kit.links +
     ' link' +
     (kit.links === 1 ? '' : 's') +
-    '　' +
+    '\u2003' +
     kit.changes +
     ' edit' +
     (kit.changes === 1 ? '' : 's') +
@@ -509,7 +548,7 @@ export function showPack(s, ui) {
                 : 'Drag gear or tap a + to preview')
     const inspector = btn(
       silhouette(id, rot) +
-        '<span class="gear-info"><span class="gear-name"><strong>' +
+        '<span class="gear-name"><strong>' +
         shortName(it) +
         '</strong><b>+' +
         (t.bonus[id] || gearPower(it)) +
@@ -517,13 +556,15 @@ export function showPack(s, ui) {
         statNames[gear[id][2]] +
         '</b></span>' +
         '<span class="gear-rule">' +
-        (id === 'blade' ? 'Flip • Opposite die face' : describe(gearRules[id])) +
+        power(it) +
+        ' • ' +
+        (briefRules[gearRules[id]] || rules[gearRules[id]][1]) +
         '</span>' +
         '<span class="gear-link' +
         (t.links[id] ? ' on' : '') +
         '">' +
         effect(it, t) +
-        '</span></span><b>›</b>',
+        '</span><b>›</b>',
       details,
       'gear-detail',
       label('Details for ' + name(it)),

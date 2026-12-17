@@ -865,7 +865,7 @@ export function voyageView(ui) {
         v.beyond
           ? epilogue[v.stage][1]
           : s.records[r].wins
-            ? '<b>' + a.guest + '</b>　' + (stage === 2 ? item.clue : item.returnClue)
+            ? '<b>' + a.guest + '</b>\u2003' + (stage === 2 ? item.clue : item.returnClue)
             : '<b>✓ ' + chapters[r].steps[stage / 2 - 1] + '</b><br>' + chapters[r].clues[stage / 2 - 1],
       ) +
       '</div>' +
@@ -1184,7 +1184,7 @@ export function voyageView(ui) {
   function playerLife(s, t, b) {
     return (
       line(
-        icon('heart') + s.hp + '/' + t.hp + '　' + icon('gem') + b.fp + '/' + t.fp + ' FP',
+        icon('heart') + s.hp + '/' + t.hp + '\u2003' + icon('gem') + b.fp + '/' + t.fp + ' FP',
         (b.charge ? '★ ' : '') + 'Turn ' + (b.turn + Number(b.hp > 0)),
       ) + bar(s.hp, t.hp)
     )

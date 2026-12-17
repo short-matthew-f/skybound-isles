@@ -2,7 +2,7 @@
    as Safari's bars change height or the player selects a different piece. */
 .panel.packing {
   height: min(100%, 880px);
-  padding: 10px;
+  padding: 7px 10px;
   gap: 6px;
   background: linear-gradient(162deg, #20477d, #102449 51%, #0d1b38);
   container: pack / size;
@@ -60,7 +60,7 @@
   border: none;
   background: transparent;
   box-shadow: none;
-  font: 17px/1 Text;
+  font: 550 15px/1.12 var(--body);
   color: #c5dfff;
   text-shadow: none;
 }
@@ -78,7 +78,8 @@
 }
 .pack-stats b {
   display: block;
-  font: 700 20px/1 Pixel;
+  font: 750 19px/1.1 var(--body);
+  font-variant-numeric: tabular-nums;
   color: #fff8db;
   text-shadow: 0 2px #111830;
 }
@@ -132,7 +133,7 @@
   box-shadow: inset 0 0 0 2px #244571;
   transition: none;
   color: #70b5d2;
-  font: 23px/1 Retro;
+  font: 700 23px/1 var(--body);
 }
 .packing .cell:active {
   transform: none;
@@ -142,7 +143,7 @@
   box-shadow: inset 0 0 0 2px #25607a;
 }
 .spot {
-  font: 25px/1 Text;
+  font: 600 22px/1 var(--body);
   color: #79c6df;
   pointer-events: none;
 }
@@ -307,7 +308,7 @@
 .pack-hint {
   text-align: center;
   align-content: center;
-  font: 19px/1 Text;
+  font: 600 16px/1.18 var(--body);
   color: #a6e6ff;
   overflow: hidden;
 }
@@ -323,10 +324,10 @@
   background: #0b1d3d;
   box-shadow: inset 0 0 0 2px #395f8d;
   text-align: left;
-  column-gap: 7px;
+  gap: 2px 7px;
   padding: 5px 9px;
   text-shadow: none;
-  font: 18px/1.05 Text;
+  font: 550 16px/1.2 var(--body);
 }
 .footprint {
   display: grid;
@@ -339,12 +340,15 @@
   border-top: 2px solid #fff4a7;
   box-shadow: inset 0 -2px #da792a;
 }
-.gear-info {
-  min-width: 0;
-  display: grid;
-  gap: 3px;
+.gear-detail .footprint {
+  grid-row: 2 / 4;
+}
+.gear-detail > b {
+  grid-area: 3 / 3;
 }
 .gear-name {
+  grid-column: 1 / -1;
+  min-width: 0;
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -352,6 +356,7 @@
 }
 .gear-name strong {
   font-size: 19px;
+  line-height: 1.15;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -361,12 +366,14 @@
 }
 .gear-rule,
 .gear-link {
+  grid-column: 2;
   color: #bbddfd;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .gear-rule {
+  grid-column: 2 / -1;
   color: #a8f5ff;
 }
 .gear-link.on {
@@ -407,7 +414,7 @@
   align-items: stretch;
 }
 .open-gear small {
-  font-size: 17px;
+  font-size: 15px;
   margin-top: 1px;
 }
 .quick-gear > small {
@@ -470,19 +477,19 @@
 }
 @container pack (max-height:675px) {
   .packing article {
-    grid-template-rows: 59px minmax(212px, 1fr) 20px 75px 44px 52px 43px;
+    grid-template-rows: 59px minmax(208px, 1fr) 20px 81px 44px 52px 43px;
     gap: 4px;
   }
   .pack-stats b {
     font-size: 18px;
   }
   .pack-hint {
-    font-size: 18px;
+    font-size: 16px;
   }
 }
 @container pack (max-height:590px) {
   .packing article {
-    grid-template-rows: 26px minmax(180px, 1fr) 18px 64px 41px 46px 40px;
+    grid-template-rows: 26px minmax(180px, 1fr) 18px 74px 41px 46px 40px;
     gap: 3px;
   }
   .packing header {
@@ -504,13 +511,10 @@
     font-size: 18px;
   }
   .pack-hint {
-    font-size: 17px;
+    font-size: 15px;
   }
   .packing .gear-detail {
-    font-size: 16px;
-  }
-  .gear-info {
-    gap: 2px;
+    padding-block: 3px;
   }
   .gear-name strong {
     font-size: 17px;
@@ -543,16 +547,19 @@
     grid-template-columns: 32px minmax(0, 1fr) 10px;
     column-gap: 4px;
     padding: 3px 5px;
-    font-size: 16px;
+    font-size: 15px;
+  }
+  .packing .gear-name {
+    gap: 3px;
   }
   .packing .gear-name strong {
-    font-size: 16px;
+    font-size: 15px;
   }
   .packing .pack-nav button {
     font-size: 15px;
   }
   .pack-hint {
-    font-size: 16px;
+    font-size: 15px;
   }
   .pack-totals {
     font-size: 16px;

@@ -126,7 +126,12 @@ export function challenge(r, f, saved) {
         const right = guess.filter((v, j) => code[j] === v).length
         const present = guess.filter((v) => code.includes(v)).length
         return (
-          guess.map((v) => v + 1).join(' ') + '　•　' + right + ' exact, ' + (present - right) + ' misplaced'
+          guess.map((v) => v + 1).join(' ') +
+          '\u2003•\u2003' +
+          right +
+          ' exact, ' +
+          (present - right) +
+          ' misplaced'
         )
       }),
       tiles: Array.from({ length: size }, (_, i) => {
