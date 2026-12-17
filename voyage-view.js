@@ -1,3 +1,6 @@
+import { harborView } from './harbor-view.js'
+import { timber, dieOf, legends, friendship, matches, epilogue, canSail, built } from './tides.js'
+import { lostSky } from './art.js'
 import { tempestView } from './tempest-view.js'
 import { callings, canBleed, bloodPrice, foeDisplay, travelFoes } from './tempest.js'
 import { questView, rewardText, requestCount } from './quest-view.js'
@@ -28,6 +31,7 @@ import {
   gear,
   goods,
   labels,
+  upgradeCost,
   gearPower,
   fusionCost,
   fuse,
@@ -44,7 +48,6 @@ import {
   haul,
   bonus,
   heatRules,
-  petFor,
   draft,
   takeRoute,
   returnToPort,
@@ -52,7 +55,7 @@ import {
 
 const lootIcon = (id) => icon(gear[id][5])
 const name = (id) => gear[id][0]
-const pips = ['', '5', '19', '159', '1379', '13579', '134679']
+const pips = ['', '5', '19', '159', '1379', '13579', '134679', '1345679']
 const die = (n) =>
   '<span class="face">' +
   Array.from(
@@ -62,7 +65,7 @@ const die = (n) =>
   '</span>'
 const battleArt = (s, r, extra = '') =>
   '<div class="arena vista" style="background-image:url(' +
-  landscape(r) +
+  (s.voyage?.beyond ? lostSky() : landscape(r)) +
   ')"><canvas id="monster" width="160" height="160"></canvas>' +
   icon(s.c) +
   activeCrew(s).map(portrait).join('') +
@@ -105,8 +108,20 @@ export function voyageView(ui) {
     fight,
     retreat,
   } = ui
+  const harbor = harborView({ ...ui, sail: takeRoute })
   const storm = tempestView(ui, die)
-  const { book, arrive, launch, resolution } = questView(ui)
+  const { book: oldBook, arrive, launch, resolution } = questView(ui)
+  const book = (back = close) =>
+    state().voyage?.beyond
+      ? panel(
+          'Everafter',
+          epilogue
+            .slice(0, state().voyage.stage + 1)
+            .map(([a, b]) => tag(a) + note(b))
+            .join('') + btn('Back', back),
+          back,
+        )
+      : oldBook(back)
   const label = (str, fn, css = '', aria = '') => btn(str, fn, css, aria ? 'aria-label="' + aria + '"' : '')
   const nav = () => {
     const s = state()
@@ -135,31 +150,32 @@ export function voyageView(ui) {
     const s = state()
     panel(
       'Worlds',
-      list(
-        story.map((a, r) => {
-          const here = unlocked(s, r),
-            rec = s.records[r]
-          return btn(
-            '<span>' +
-              (r + 1) +
-              ' • ' +
-              a.town +
-              note(
-                here
-                  ? a.boss +
-                      ' • ' +
-                      (rec.wins
-                        ? 'Best Heat ' + rec.best + ' • ' + rec.wins + ' clears'
-                        : 'Lv ' + level(s, r, 0))
-                  : 'Clear ' + story[r - 1]?.town,
-              ) +
-              '</span>' +
-              (r === s.world ? '◆' : here ? '▸' : '—'),
-            here ? () => go(r) : null,
-            'option',
-          )
-        }),
-      ),
+      (canSail(s) ? btn('9 • Everafter', () => harbor.mystery(selectWorld)) : '') +
+        list(
+          story.map((a, r) => {
+            const here = unlocked(s, r),
+              rec = s.records[r]
+            return btn(
+              '<span>' +
+                (r + 1) +
+                ' • ' +
+                a.town +
+                note(
+                  here
+                    ? a.boss +
+                        ' • ' +
+                        (rec.wins
+                          ? 'Best Heat ' + rec.best + ' • ' + rec.wins + ' clears'
+                          : 'Lv ' + level(s, r, 0))
+                    : 'Clear ' + story[r - 1]?.town,
+                ) +
+                '</span>' +
+                (r === s.world ? '◆' : here ? '▸' : '—'),
+              here ? () => go(r) : null,
+              'option',
+            )
+          }),
+        ),
     )
   }
   function heatInfo() {
@@ -188,7 +204,9 @@ export function voyageView(ui) {
     panel(
       'Choose your loot',
       note(
-        'The boss drops ' + haul(s.heat) + ' of your choice. New items go to reserve. Copies fuel fusion.',
+        'The boss drops ' +
+          (haul(s.heat) + Number(!!built(s, 3))) +
+          ' of your choice. New items go to reserve. Copies fuel fusion.',
       ) +
         list(
           drops[r].map((id) => {
@@ -214,6 +232,9 @@ export function voyageView(ui) {
     panel(
       'Dice Voyages',
       tag('Win six battles') +
+        note(
+          'From port, use Home to rebuild Gullhaven, Dice to equip a special die and Journal for discoveries. Every new island clear and first Heat clear earns timber.',
+        ) +
         '<p>Open Quests to track your chapter and your companion’s request. Play the requested dice pattern and win two separate fights to give that hero a new dice power.</p>' +
         '<p>Take down the guardian to reach the next world. Win fights to gain dice, pick temporary powers and meet companions. Your life carries over between fights.</p>' +
         tag('Choose a calling') +
@@ -249,8 +270,6 @@ export function voyageView(ui) {
       )
     }
     const can = limit(s, r)
-    const prize = petFor(r)
-    const friend = [prize, r].find((id) => id !== null && !s.roster.includes(id))
     game.innerHTML =
       '<section class="console port">' +
       '<div class="hud">' +
@@ -273,12 +292,17 @@ export function voyageView(ui) {
       '<div class="world-top">' +
       label('‹', r ? () => go(r - 1) : null, 'turn-page', 'Previous world') +
       label(
-        text('WORLD 0' + (r + 1) + ' / 08<strong>' + a.town + ' ▾</strong>'),
+        text('WORLD 0' + (r + 1) + (canSail(s) ? ' / 09' : ' / 08') + '<strong>' + a.town + ' ▾</strong>'),
         selectWorld,
         'world-title',
         'Worlds',
       ) +
-      label('›', r < 7 ? () => go(r + 1) : null, 'turn-page', 'Next world') +
+      label(
+        '›',
+        r < 7 ? () => go(r + 1) : canSail(s) ? () => harbor.mystery(close) : null,
+        'turn-page',
+        'Next world',
+      ) +
       '</div>' +
       battleArt(
         s,
@@ -327,7 +351,9 @@ export function voyageView(ui) {
           '</div>'
         : '') +
       label(
-        lootIcon(s.hunt) + text('Boss loot' + note(name(s.hunt) + ' ×' + haul(h))) + '<b>Change ›</b>',
+        lootIcon(s.hunt) +
+          text('Boss loot' + note(name(s.hunt) + ' ×' + (haul(h) + Number(!!built(s, 3))))) +
+          '<b>Change ›</b>',
         lootChoice,
         'loot-pick',
         'Choose boss loot',
@@ -341,16 +367,16 @@ export function voyageView(ui) {
       ) +
       label('?', voyageHelp, 'square', 'Voyage guide') +
       '</div>' +
-      note(
-        allowed
-          ? '6 battles' +
-              (friend != null
-                ? ' • Recruit ' + crew[friend].name
-                : record.wins
-                  ? ' • ' + record.wins + (record.wins === 1 ? ' clear' : ' clears')
-                  : ' • ' + a.travel)
-          : 'Win the previous voyage to unlock',
+      '<div class="port-links">' +
+      label(icon('map') + 'Home' + (timber(s) > 0 ? ' +' : ''), harbor.town, '', 'Gullhaven home') +
+      label(icon('die') + 'Dice', () => harbor.caseView(), '', 'Dice case') +
+      label(
+        icon('book') + 'Journal' + (s.tide.unread ? ' •' : ''),
+        () => harbor.journal(),
+        '',
+        'Captain’s journal',
       ) +
+      '</div>' +
       nav() +
       '</section>'
     drawMonster(8 + r)
@@ -359,6 +385,7 @@ export function voyageView(ui) {
   function party(slot) {
     const s = state(),
       equipped = s.party
+    const bond = friendship(s)
     const pick = (id) => {
       if (equip(s, id, slot)) {
         save()
@@ -397,7 +424,13 @@ export function voyageView(ui) {
         (slot != null && equipped[slot] != null
           ? btn('Remove ' + crew[equipped[slot]].name, () => pick(null))
           : '') +
-        tag('Recruits • ' + s.roster.length + '/12') +
+        btn(
+          bond
+            ? (matches[bond.duo]?.[0] || 'Shipmates') + ' • ' + Math.min(4, bond.wins) + '/4 ›'
+            : 'Crew bonds ›',
+          () => harbor.bonds(() => party(slot)),
+        ) +
+        tag('Recruits • ' + s.roster.length + '/' + crew.length) +
         list(
           [...s.roster, ...crew.map((a, i) => i).filter((id) => !s.roster.includes(id))].map((id) => {
             const a = crew[id],
@@ -405,11 +438,13 @@ export function voyageView(ui) {
               aboard = equipped.includes(id)
             const desc = owned
               ? info(id)
-              : note(
-                  (id < 8 ? 'Clear ' : 'Win fight 1 in ') +
-                    story[a.r].town +
-                    (id < 8 ? ' or meet in Story.' : '.'),
-                )
+              : a.hint
+                ? note(a.hint)
+                : note(
+                    (id < 8 ? 'Clear ' : 'Win fight 1 in ') +
+                      story[a.r].town +
+                      (id < 8 ? ' or meet in Story.' : '.'),
+                  )
             const html =
               portrait(id) + text(a.name + ' • ' + (id >= 8 ? 'Pet' : 'Hero') + (aboard ? ' ✓' : '') + desc)
             return owned
@@ -470,7 +505,7 @@ export function voyageView(ui) {
           : '') +
         line('Base ' + labels[gear[id][2]], '+' + gearPower(it)) +
         note(describe(gearRules[id])) +
-        (relicById[id] ? note(gear[id][4]) : '') +
+        (relicById[id] || legends[id] ? note(gear[id][4]) : '') +
         (cost
           ? line('Spare copies', it.copies + ' / ' + cost) +
             bar(it.copies, cost, 'xp') +
@@ -480,8 +515,8 @@ export function voyageView(ui) {
             )
           : tag('Mythic • Future copies give gems')) +
         btn(
-          it.lv >= 5 ? 'Gem level max' : icon('gem') + 'Upgrade • ' + (it.lv + 1) + ' gems',
-          it.lv < 5 && s.gems > it.lv ? () => apply(upgrade) : null,
+          it.lv >= 5 ? 'Gem level max' : icon('gem') + 'Upgrade • ' + upgradeCost(s, it) + ' gems',
+          it.lv < 5 && s.gems >= upgradeCost(s, it) ? () => apply(upgrade) : null,
         ) +
         note(
           'Fusion uses only spare copies. Each rank adds 75% of base stats and +3% to the dice multiplier while packed.',
@@ -505,11 +540,13 @@ export function voyageView(ui) {
               other.map((k) =>
                 line(
                   lootIcon(k) + ' ' + name(k),
-                  Object.values(callings).find((c) => c.charm === k)
-                    ? 'Secret • ' + Object.values(callings).find((c) => c.charm === k).name
-                    : relicById[k]
-                      ? 'Hunt • ' + story[relics.indexOf(relicById[k])].town
-                      : story[drops.findIndex((pool) => pool.includes(k))].town,
+                  legends[k]
+                    ? 'Chart detour'
+                    : Object.values(callings).find((c) => c.charm === k)
+                      ? 'Secret • ' + Object.values(callings).find((c) => c.charm === k).name
+                      : relicById[k]
+                        ? 'Hunt • ' + story[relics.indexOf(relicById[k])].town
+                        : story[drops.findIndex((pool) => pool.includes(k))].town,
                 ),
               ),
             )
@@ -529,9 +566,14 @@ export function voyageView(ui) {
         (s.c === 3 && s.voyage
           ? tag('Warden • Bloom') +
             note(
-              'One 2 adds 12% of your max life to Bloom damage. Two or more add 20%. Use Petals to set a 2.',
+              'Excess healing adds damage. One 2 adds 12% of your max life to Bloom damage. Two or more add 20%. Use Petals to set a 2.',
             )
           : '') +
+        tag('Hold and bank') +
+        note(
+          'After one win, select a die and tap Tricks. Spend a reroll to keep its face for next turn. With the Docks you can bank it for later. Tricks commit earlier edits. Equip a special die at port.',
+        ) +
+        (s.c === 2 && s.voyage ? note('Ranger • Crossfire adds +0.40 when dice match.') : '') +
         tag('Focus and enemy moves') +
         note(
           'FP pays for arts. Attack or Guard to recover it. Guard against big hits. Shell halves physical damage, so use magic. Arts & tonics includes skills from your pack and crew.',
@@ -596,7 +638,7 @@ export function voyageView(ui) {
       v = s.voyage
     panel(
       'Voyage • ' + (v.stage + 1) + '/6',
-      tag(story[v.r].town + ' • Heat ' + v.heat) +
+      tag((v.beyond ? 'Everafter' : story[v.r].town) + ' • Heat ' + v.heat) +
         note('Your progress saves after every action.') +
         primary('Resume fight', close) +
         btn(icon('book') + 'Quests', () => book(stageMenu)) +
@@ -667,17 +709,22 @@ export function voyageView(ui) {
     game.innerHTML =
       '<section class="console crossroads">' +
       '<div class="chart-title"><strong>Choose a route</strong>' +
-      note(a.town + ' • Fight ' + (stage + 1) + '/6') +
+      note((v.beyond ? 'Everafter' : a.town) + ' • Fight ' + (stage + 1) + '/6') +
       '</div>' +
-      '<div class="sea-chart"><img alt="" src="' +
-      chart(r, item.id) +
-      '"></div>' +
+      label(
+        '<img alt="" src="' + chart(r, item.id) + '"><span>4 detours • Legendary gear ›</span>',
+        harbor.detours,
+        'sea-chart',
+        'Explore detours',
+      ) +
       '<div class="clue">' +
       portrait(r) +
       text(
-        s.records[r].wins
-          ? '<b>' + a.guest + '</b>　' + (stage === 2 ? item.clue : item.returnClue)
-          : '<b>✓ ' + chapters[r].steps[stage / 2 - 1] + '</b><br>' + chapters[r].clues[stage / 2 - 1],
+        v.beyond
+          ? epilogue[v.stage][1]
+          : s.records[r].wins
+            ? '<b>' + a.guest + '</b>　' + (stage === 2 ? item.clue : item.returnClue)
+            : '<b>✓ ' + chapters[r].steps[stage / 2 - 1] + '</b><br>' + chapters[r].clues[stage / 2 - 1],
       ) +
       '</div>' +
       '<div class="route-options">' +
@@ -804,6 +851,7 @@ export function voyageView(ui) {
     if (v.fork) return routeChoice(s, v)
     if (v.stage === 6) {
       const r = v.r
+      if (v.beyond) return harbor.endBeyond()
       if (first && !v.read) return resolution(s, v)
       const back = () => {
         returnToPort(s)
@@ -845,7 +893,8 @@ export function voyageView(ui) {
           v.recruits.map((id) => crew[id].name).join(' & ') +
             (v.recruits.length ? ' recruited • ' : '') +
             s.points +
-            ' unspent skill points',
+            ' unspent skill points' +
+            (timber(s) > 0 ? ' • Timber at Home' : ''),
         ) +
         (r < 7 ? primary('Next • ' + story[r + 1].town, next) : '') +
         btn('Return to port', back) +
@@ -922,15 +971,19 @@ export function voyageView(ui) {
       list(v.choices.map(choosing ? storm.pick : choice)) +
       '</div>' +
       '<b>Next • ' +
-      (choosing
-        ? travelFoes[v.firstFoe || 'pirate'].name
-        : [2, 4].includes(v.stage)
-          ? v.passage
-            ? 'Secret route found!'
-            : 'Choose a route'
-          : v.stage === 5
-            ? story[v.r].boss
-            : 'Fight ' + (v.stage + 1) + ' / 6') +
+      (v.beyond
+        ? [2, 4].includes(v.stage)
+          ? 'Choose a route'
+          : epilogue[v.stage][0]
+        : choosing
+          ? travelFoes[v.firstFoe || 'pirate'].name
+          : [2, 4].includes(v.stage)
+            ? v.passage
+              ? 'Secret route found!'
+              : 'Choose a route'
+            : v.stage === 5
+              ? story[v.r].boss
+              : 'Fight ' + (v.stage + 1) + ' / 6') +
       ([2, 4].includes(v.stage) ? ' • +1 die' : '') +
       '</b>' +
       prepare(s) +
@@ -987,9 +1040,10 @@ export function voyageView(ui) {
     const e = intent(s),
       hand = score(s, t),
       skills = actions(s)
+    if (v?.beyond && !b.introduced) return harbor.beyondIntro()
     if (v && hand.goal && !s.records[r].warned && !s.records[r].wins && !b.turn)
       return guardian(s, v, b, hand.goal)
-    const ask = v && !fulfilled(s, r) && !hand.hunt && !hand.goal
+    const ask = v && !v.beyond && !v.stop && !fulfilled(s, r) && !hand.hunt && !hand.goal
     const met = ask && chapters[r].test(hand)
     const teaching = ui.tips() && (b.lesson || (v && !s.records[r].wins))
     const technique = gearRules[classes[s.c][4]]
@@ -1031,7 +1085,23 @@ export function voyageView(ui) {
         ][v.stage]
       return skies[r][0] + ' • ' + rules[skies[r][1]][1]
     }
-    const hint = suggestion()
+    const hint =
+      (b.turn === 0 &&
+        ui.tips() &&
+        (b.monster === 6
+          ? 'A 7 breaks any target. Choose with Aim.'
+          : v?.stop?.kind === 2
+            ? 'Guard once to save the castaway.'
+            : v?.stop?.kind === 3
+              ? 'Play a Run to earn the Hourglass.'
+              : b.monster != null
+                ? 'Tap the enemy trick to learn its counter.'
+                : b.trick === 'pirate' && b.stolen
+                  ? 'Tap Reclaim to recover your die.'
+                  : s.wins === 1
+                    ? 'New • Tricks can hold a face for next turn.'
+                    : '')) ||
+      suggestion()
     function mutate(key) {
       if (!changeDie(s, t, key)) return
       tone(key === 'reroll' ? 63 : 79, 0.12)
@@ -1102,6 +1172,7 @@ export function voyageView(ui) {
       hand.block ? 'Block ' + hand.block + '%' : '',
       hand.heal ? 'Heal ' + hand.heal + '%' : '',
       hand.focus ? '+' + hand.focus + ' FP' : '',
+      b.special >= 0 && dieOf(s) === 'cursed' ? '−' + Math.ceil(t.hp * 0.05) + ' HP' : '',
     ].filter(Boolean)
     const handInfo =
       hand.sum + ' pips' + (extras.length ? ' • ' + extras.join(' • ') : ' • Tap a die to edit')
@@ -1115,6 +1186,9 @@ export function voyageView(ui) {
           battle('')
         },
         'cube' +
+          (i === b.jammed ? ' jammed' : '') +
+          (b.special === i ? ' etched ' + dieOf(s) : '') +
+          (n === 7 ? ' seventh-face' : '') +
           (i === b.selected && !picking ? ' focus-die' : '') +
           (picking && i === 0 ? ' teach' : '') +
           (hand.counts[n] > 1 ? ' match' : '') +
@@ -1145,9 +1219,11 @@ export function voyageView(ui) {
               icon('book') +
                 (v.stage + 1) +
                 '/6 • ' +
-                (s.records[r].wins
-                  ? story[r].town + ' • H' + v.heat
-                  : chapters[r].steps[Math.floor(v.stage / 2)] || b.name),
+                (v.beyond
+                  ? 'Everafter'
+                  : s.records[r].wins
+                    ? story[r].town + ' • H' + v.heat
+                    : chapters[r].steps[Math.floor(v.stage / 2)] || b.name),
             ) + pipTrack(v.stage),
             () => book(),
             'fight-book',
@@ -1163,7 +1239,7 @@ export function voyageView(ui) {
       battleArt(
         s,
         r,
-        storm.tactics(s, hand) +
+        (b.monster != null && b.kind !== 'boss' ? harbor.details(b) : storm.tactics(s, hand)) +
           (hand.hunt
             ? '<div class="break-goal hunt-goal ' +
               (b.found || hand.hunt.met ? 'met' : '') +
@@ -1210,6 +1286,7 @@ export function voyageView(ui) {
       (hint || b.log) +
       '</div>' +
       '<div class="dice-mat">' +
+      '<div class="dice-head">' +
       label(
         '<span class="hand-line"><strong>' +
           hand.name +
@@ -1220,20 +1297,48 @@ export function voyageView(ui) {
           note(
             deal && !unedited && hand.pairs
               ? 'Matching faces boost your damage'
-              : handInfo +
+              : extras.length > 1
+                ? hand.sum + ' pips • ' + extras.join(' • ')
+                : handInfo +
                   (c && kit.edits.length ? ' • ' + b.edits + ' edit' + (b.edits === 1 ? '' : 's') : ''),
           ),
         () => breakdown(hand, kit, b),
         'show-hand',
         'Hand breakdown',
       ) +
+      (s.wins || s.tide.die !== 'plain' || b.monster != null || t.glass
+        ? label(
+            (b.bank
+              ? 'Bank ' + b.bank
+              : b.hold
+                ? 'Held ' + b.hold
+                : b.jammed === b.selected
+                  ? 'Unlock'
+                  : dieOf(s) === 'prism' && !b.wildUsed && b.selected === b.special
+                    ? 'Wild'
+                    : 'Tricks') + ' ›',
+            harbor.tricks,
+            'tricks',
+            'Dice tricks',
+          )
+        : '') +
+      '</div>' +
       '<div class="hand" style="--count:' +
       b.dice.length +
       '">' +
       list(handDice) +
       '</div>' +
       '<div class="die-tools">' +
-      label('Reroll ×' + b.rerolls, b.rerolls ? () => mutate('reroll') : null, 'reroll', 'Reroll') +
+      label(
+        b.jammed === b.selected
+          ? 'Locked'
+          : b.monster === 2 && !b.siren
+            ? 'Siren 6 −' + Math.ceil(t.hp * 0.08)
+            : 'Reroll ×' + b.rerolls,
+        b.rerolls && b.jammed !== b.selected ? () => mutate('reroll') : null,
+        'reroll',
+        'Reroll',
+      ) +
       tools +
       (blood
         ? label(
@@ -1286,5 +1391,5 @@ export function voyageView(ui) {
       '</div></section>'
     drawMonster(foeDisplay(b))
   }
-  return { port, party, forge, battle, stageWin }
+  return { port, party, forge, battle, stageWin, harbor }
 }

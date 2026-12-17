@@ -46,7 +46,7 @@ export const callings = {
     perks: ['chorusCall', 'stampede'],
     gear: 'lamp',
     path: 'Kinship',
-    allies: [0, 5, 7, 8, 10, 11],
+    allies: [0, 5, 7, 8, 10, 11, 12, 13, 14],
     combo: 'Each link boosts every spirit and ally hit by 20%.',
   },
 }
@@ -77,7 +77,8 @@ export const canBleed = (s, t) =>
   s.voyage?.calling === 'bloodKnight' &&
   s.hp > bloodPrice(t) &&
   !s.battle.paid &&
-  s.battle.dice[s.battle.selected] !== 6
+  s.battle.selected !== s.battle.jammed &&
+  s.battle.dice[s.battle.selected] < 6
 export function reclaim(s) {
   const b = s.battle
   if (!b?.stolen || b.rerolls < 1 || !s.hp || !b.hp) return false
@@ -85,6 +86,7 @@ export function reclaim(s) {
   b.ransom = 1
   b.dice.push(b.stolen)
   b.selected = b.dice.length - 1
+  if (b.stoleSpecial) b.special = b.selected
   b.stolen = 0
   b.undo = []
   return true
@@ -95,7 +97,7 @@ export function combo(s, t, kit, h, record) {
     c = callings[v?.calling]
   if (!c) return
   const link = bondsFor(s, t).filter((x) => x[1]).length
-  const spent = kit.rolls - b.rerolls - (b.ransom || 0)
+  const spent = b.rolled ?? kit.rolls - b.rerolls - (b.ransom || 0) - (b.spent || 0)
   const has = (key) => v.boons.includes(key)
   const out = { hits: [], risk: 0, freeze: false, shatter: false, tip: '' }
   switch (v.calling) {
@@ -171,7 +173,7 @@ const parts = [
   ['Claws', 'Halo'],
   ['Horns', 'Wings'],
 ]
-export const targets = (r) => ['Core', ...parts[r]]
+export const targets = (r, beyond = false) => (beyond ? ['Core', 'Antlers', 'Halo'] : ['Core', ...parts[r]])
 export const targetEffects = [
   'Repeatable • Heavy damage and +50 block. The goal changes at half life.',
   'Break once • Cut enemy power by 25% for this battle.',
@@ -209,6 +211,7 @@ export const travelFoes = {
   },
 }
 export function foeDisplay(b) {
+  if (b.monster != null) return 32 + b.monster + Number(b.monster === 6 && b.hp <= b.max / 2)
   if (b.trick) return 16 + travelFoes[b.trick].art
   return b.kind === 'boss' && b.hp <= b.max / 2 ? b.sprite + 16 : b.sprite
 }

@@ -37,7 +37,7 @@ export const chapters = [
     request: 'Lantern choir',
     wish: 'Three odd lights will guide the lost moths back to their names.',
     goal: '3 odd dice',
-    test: (h) => h.counts[1] + h.counts[3] + h.counts[5] >= 3,
+    test: (h) => h.counts[1] + h.counts[3] + h.counts[5] + (h.counts[7] || 0) >= 3,
     gift: 'odd',
   },
   {

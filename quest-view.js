@@ -1,3 +1,4 @@
+import { built } from './tides.js'
 import { icon, host, portrait, landscape } from './art.js'
 import { story, endings, letters } from './story.js'
 import { chapters, progress, fulfilled, requestGems, requestWins } from './quests.js'
@@ -168,7 +169,13 @@ export function questView({ state, panel, btn, primary, close, tag, game, tips, 
         'aria-pressed="' + tips() + '"',
       ) +
       '</div>' +
-      small('Boss loot • ' + gear[s.hunt][0] + ' ×' + haul(s.heat) + ' • Change at port') +
+      small(
+        'Boss loot • ' +
+          gear[s.hunt][0] +
+          ' ×' +
+          (haul(s.heat) + Number(!!built(s, 3))) +
+          ' • Change at port',
+      ) +
       '</section>'
   }
   function resolution(s, v) {
@@ -220,8 +227,8 @@ export function questView({ state, panel, btn, primary, close, tag, game, tips, 
           (tips()
             ? small(
                 r === 0
-                  ? 'Heat unlocked • Replay for extra XP and gold. Bring two allies in Crew.'
-                  : 'Heat unlocked • Revisit ' + a.town + ' to raise the stakes.',
+                  ? 'Timber earned! Return to port and open Home to build. Equip a new die in Dice.'
+                  : 'New timber and a lost page • Return to port to build or raise Heat.',
               )
             : '') +
           primary('See rewards', () => {

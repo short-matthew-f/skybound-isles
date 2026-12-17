@@ -1,3 +1,5 @@
+import { soundtrack } from './score.js'
+import { markChart, legends } from './tides.js'
 import { impact, finale } from './impact.js'
 import { voyageView } from './voyage-view.js'
 import { describe, gearRules, recruit } from './dice.js'
@@ -21,6 +23,7 @@ import {
 import {
   firstRoll,
   migrate,
+  upgradeCost,
   gearPower,
   tiers,
   fusionCost,
@@ -83,7 +86,6 @@ let s = migrate(load(slot)),
   hold,
   toastTimer,
   audio,
-  beat = 0,
   stamp = Date.now()
 const act = () => story[s.r],
   loc = () => (s.f ? act().areas[s.f - 1] : act().town)
@@ -103,11 +105,12 @@ function save() {
     toast('Storage unavailable • Save at risk')
   }
 }
-function tone(n = 72, d = 0.06, g = 0.035, kind = 'square') {
-  if (!cfg.sound) return
+function tone(n = 72, d = 0.06, g = 0.035, kind = 'square', music = false) {
+  if (music ? !cfg.music : !cfg.sound && !cfg.music) return
   try {
     audio ??= new (window.AudioContext || window.webkitAudioContext)()
     if (audio.state === 'suspended') audio.resume().catch(() => {})
+    if (!music && !cfg.sound) return
     let o = audio.createOscillator(),
       v = audio.createGain(),
       t = audio.currentTime
@@ -121,21 +124,19 @@ function tone(n = 72, d = 0.06, g = 0.035, kind = 'square') {
     o.stop(t + d)
   } catch {}
 }
+const scoreMusic = soundtrack((...notes) => tone(...notes, true))
 setInterval(() => {
-  if (!cfg.music || !audio || document.hidden) return
-  const battle = playing && s.battle,
-    chord = (battle ? [45, 41, 43, 40] : [48, 43, 45, 41])[Math.floor(beat / 8) % 4]
-  if (beat % 4 === 0) tone(chord, 0.75, 0.04, 'triangle')
-  tone(
-    chord + (battle ? [12, 19, 24, 19, 15, 22, 24, 27] : [12, 19, 24, 28, 31, 28, 24, 19])[beat % 8],
-    0.28,
-    0.014,
-    'triangle',
-  )
-  beat++
-}, 205)
+  if (cfg.music && audio && !document.hidden)
+    scoreMusic.tick(playing ? s : null, !!modal.querySelector('.town'))
+}, 40)
 function ding() {
-  ;[72, 76, 79, 84].forEach((n, i) => setTimeout(() => tone(n, 0.22), i * 95))
+  const r = s?.voyage?.beyond ? 8 : (s?.voyage?.r ?? s?.r ?? 0)
+  const win = s?.voyage?.stage === 6 || s?.battle?.hp === 0
+  const melody = win ? [0, 4, 7, 12, 7, 12, 16] : [0, 4, 7, 12]
+  scoreMusic.stinger(melody.length * 96)
+  melody.forEach((n, i) =>
+    setTimeout(() => tone(70 + [2, 4, 0, 1, 7, 3, 5, 0, 4][r] + n, 0.22, 0.035, 'triangle'), i * 92),
+  )
 }
 const handlers = new Map()
 let uid = 0
@@ -301,7 +302,7 @@ function settings() {
       () => {
         cfg[k] = !cfg[k]
         storePrefs()
-        if (k === 'sound' && cfg[k]) tone()
+        if (cfg[k] && (k === 'sound' || k === 'music')) tone()
         if (!playing) home()
         settings()
       },
@@ -312,6 +313,7 @@ function settings() {
     option('sound', 'Sound') +
       option('music', 'Music') +
       option('fast', 'Fast walking') +
+      option('quickFX', 'Fast battles') +
       btn(
         'Play tips <b>' + (tips() ? 'On' : 'Off') + '</b>',
         () => {
@@ -1060,8 +1062,9 @@ function packing() {
     [name, , attr, , desc] = gear[id],
     t = stats(s),
     [w, h] = bagSizes[s.bag],
-    price = it.lv + 1
+    price = upgradeCost(s, it)
   function update() {
+    if (markChart(s)) toast('The treasures align • Visit Home')
     s.hp = Math.min(s.hp, stats(s).hp)
     save()
     select(selected)
@@ -1108,6 +1111,9 @@ function packing() {
   panel(
     'Backpack',
     money() +
+      (s.party.includes(8) && s.wins % 4 === 1
+        ? '<div class="asleep">' + icon('mochi') + ' Mochi is asleep in the pocket. <b>z Z</b></div>'
+        : '') +
       (tips()
         ? '<small class="coach-note">Only packed gear changes your dice. Tap a piece to see its powers. Stow it to free up space.</small>'
         : '') +
@@ -1126,7 +1132,7 @@ function packing() {
       '</div><div><b>' +
       tiers[it.tier] +
       ' ' +
-      name +
+      (id === 'argument' && s.tide.vow === 'mercy' ? '✦ ' + name : name) +
       ' +' +
       it.lv +
       '</b>　+' +
@@ -1138,6 +1144,19 @@ function packing() {
       desc +
       '</small><small class="dice-rule">' +
       describe(gearRules[id]) +
+      (legends[id]
+        ? '</small><small>' +
+          (it.use >= 12 ? 'Awakened ✓' : (it.use || 0) + '/12 wins') +
+          ' • ' +
+          (id === 'argument'
+            ? (it.use >= 12 ? '+0.34' : '+0.22') + ' per charge'
+            : id === 'glass'
+              ? (it.use >= 12 ? '+3' : '+2') + ' per item'
+              : (it.use >= 12 ? '23%' : '15%') + ' block') +
+          (id === 'cup'
+            ? (t.thirst ? ' • Thirst ✓' : '') + (t.cupGuard ? ' • Block ✓' : '')
+            : ' • ' + (t[id + 'Count'] || 0) + ' aligned')
+        : '') +
       '</small></div></div>' +
       row(
         btn('Rotate', () => {
@@ -1164,6 +1183,7 @@ function packing() {
             : null,
         ),
       ) +
+      btn('Layouts & sets', () => views.harbor.layouts(() => select(selected))) +
       btn('Forge • ' + (fusionCost(it) ? it.copies + '/' + fusionCost(it) + ' copies' : 'Mythic'), () =>
         views.forge(it),
       ) +
@@ -1189,7 +1209,7 @@ function packing() {
             shop()
           })),
     close,
-    'packing',
+    'packing' + (s.tide.vow === 'mercy' ? ' blooming' : ''),
   )
 }
 function tree(trial = false) {
@@ -1219,6 +1239,7 @@ const views = voyageView({
   explore,
   tips,
   toggleTips,
+  toast,
   btn,
   primary,
   mini,
@@ -1249,8 +1270,9 @@ function battleView() {
       'Fallen',
       '<p>No gear or progress lost. Retry at full life with your battle supplies restored.</p>' +
         primary('Retry battle', () => {
-          s.hp = t.hp
+          s.hp = stats({ ...s, battle: null }).hp
           s.pots = b.startPots ?? s.pots
+          if (s.voyage) s.voyage.retries = (s.voyage.retries || 0) + 1
           encounter(s, b.kind, b.id)
           close()
         }) +
@@ -1269,6 +1291,8 @@ function fight(key) {
   const b = s.battle
   b.startPots ??= s.pots
   if (!turn(s, key)) return
+  if (b.fx.rare && !cfg.quickFX) scoreMusic.stinger(1200)
+  b.fx.fast = !!cfg.quickFX
   if (b.hp) {
     render()
     impact($('.arena'), b, tone)
@@ -1279,7 +1303,7 @@ function fight(key) {
     finishStage(s)
     close()
     finale(arena, b, tone)
-    ding()
+    if (!b.fx.rare || cfg.quickFX) ding()
     return
   }
   const prizes = reward(s),

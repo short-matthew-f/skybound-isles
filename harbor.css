@@ -1,0 +1,492 @@
+/* Port and the returning crew */
+.port-links {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.port-links button {
+  min-height: 40px;
+  font-size: 17px;
+  padding: 5px 1px;
+  gap: 5px;
+  background: #16445a;
+  box-shadow:
+    inset 0 0 0 2px #4aa69f,
+    inset 0 -5px #0d2e48;
+}
+.port-links img {
+  width: 20px;
+}
+.port .vista {
+  min-height: 102px;
+}
+.harbor article {
+  gap: 10px;
+}
+.harbor .line {
+  font-size: 21px;
+}
+.harbor article small {
+  font-size: 19px;
+  line-height: 1.08;
+}
+.harbor article .tag {
+  margin: 0;
+  color: #ffde73;
+}
+.harbor .row button {
+  font-size: 17px;
+  padding: 6px 4px;
+}
+.harbor .deck {
+  gap: 5px;
+}
+.harbor-art {
+  display: block;
+  width: 100%;
+  border: 2px solid #0b1735;
+  border-radius: 5px;
+  image-rendering: pixelated;
+}
+.harbor-scene,
+.road-map {
+  position: relative;
+}
+.harbor .harbor-scene .sprite {
+  height: auto;
+  position: absolute;
+  width: 10%;
+  left: 56%;
+  bottom: 21%;
+  animation: hop 2.6s steps(5) infinite;
+}
+.harbor .actor,
+.harbor .sprite {
+  width: 45px;
+  max-width: 25%;
+  object-fit: contain;
+}
+.harbor .line .actor {
+  width: 52px;
+  max-width: none;
+}
+.harbor .line span .sprite {
+  width: 27px;
+  max-width: none;
+}
+.harbor .log-entry span {
+  flex: 1;
+  text-align: left;
+  font-size: 18px;
+}
+.harbor .log-entry {
+  gap: 10px;
+  padding: 10px 12px;
+}
+.harbor .log-entry.done {
+  opacity: 1;
+  background: #112944;
+  box-shadow: inset 0 0 0 1px #274e79;
+}
+.harbor .log-entry.shine {
+  background: #452369;
+  box-shadow:
+    inset 0 0 0 2px #d39aff,
+    inset 0 -5px #261743;
+}
+.harbor .log-entry.shine img {
+  width: 56px;
+}
+.harbor .field {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+.harbor .field .actor {
+  width: 68px;
+  flex-shrink: 0;
+}
+.harbor .hidden-art {
+  width: 22%;
+  display: flex;
+  justify-content: center;
+  filter: brightness(0.1);
+  opacity: 0.82;
+  flex-shrink: 0;
+}
+.harbor .hidden-art > * {
+  max-width: 100%;
+}
+.harbor .field small {
+  margin-top: 4px;
+}
+.merchant article > .actor,
+.bio article > img.sprite {
+  width: 120px;
+  max-width: 45%;
+  align-self: center;
+}
+.harbor .strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.harbor .strip img {
+  width: 26px;
+}
+.harbor .pin {
+  position: absolute;
+  top: 51%;
+  transform: translateX(-50%);
+  width: 19%;
+  min-height: 35px;
+  background: #162342eb;
+  box-shadow: inset 0 0 0 2px #93ffd5;
+  color: #94ffd1;
+  padding: 2px;
+}
+.harbor .pin:active {
+  transform: translate(-50%, 2px);
+}
+.choose-face {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+}
+button.sea-chart {
+  padding: 0;
+  position: relative;
+}
+button.sea-chart img {
+  position: absolute;
+  inset: 0;
+  max-height: none;
+  max-width: none;
+}
+button.sea-chart span {
+  font: 18px/1 Text;
+  position: absolute;
+  bottom: 2px;
+  background: #0a2044ef;
+  color: #ffe174;
+  border: 1px solid #a6f0ff;
+  border-radius: 4px;
+  padding: 5px 13px;
+}
+.lost {
+  background-size: 100% 100%;
+  border: 3px solid #171032;
+  border-radius: 6px;
+  image-rendering: pixelated;
+  height: 182px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.lost .actor {
+  height: 90%;
+  max-width: none;
+  width: auto;
+  animation: float-light 3s steps(8) infinite;
+}
+.epilogue .lost {
+  flex: 1;
+  min-height: 120px;
+  overflow: hidden;
+}
+.epilogue .deck .tag {
+  margin: 0;
+}
+.epilogue .chapter-title b {
+  color: #d6b2ff;
+}
+.dice-head {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+}
+.dice-head .show-hand {
+  flex: 1;
+  min-width: 0;
+}
+.dice-head .tricks {
+  min-height: 38px;
+  width: auto;
+  padding: 3px 8px;
+  background: #352653;
+  box-shadow:
+    inset 0 0 0 2px #9977cb,
+    inset 0 -5px #211939;
+  color: #ebd3ff;
+  font: 19px/1 Text;
+}
+.dice-head:has(.tricks) .hand-line strong {
+  font-size: clamp(15px, 4.5vw, 21px);
+}
+.dice-head:has(.tricks) .hand-line b {
+  font-size: clamp(11px, 3.25vw, 15px);
+}
+.dice-head .hand-line {
+  gap: 2px;
+}
+.dice-head .show-hand small {
+  font-size: clamp(15px, 4.25vw, 18px);
+}
+.cube.etched {
+  border-color: #cf91ff;
+}
+.cube.etched:after,
+.cube.jammed:after {
+  content: '✦';
+  background: #643ba5;
+  position: absolute;
+  top: -5px;
+  right: -4px;
+  color: #fff1a8;
+  width: 17px;
+  font: 16px/17px Text;
+  border-radius: 5px;
+  z-index: 4;
+}
+.cube.cursed:after {
+  background: #bc264c;
+}
+.cube.jammed:after {
+  content: '×';
+  background: #d42648;
+  color: white;
+}
+.cube.jammed {
+  background: #f8babd;
+}
+.cube.seventh-face {
+  color: #fff3a3;
+  background: #523696;
+  box-shadow:
+    0 5px #311954,
+    inset 0 0 0 2px #ffc350;
+}
+@container playfield (max-height:690px) {
+  .port .vista {
+    min-height: 74px;
+  }
+  .port-links button {
+    min-height: 35px;
+    font-size: 16px;
+  }
+  .port-links img {
+    width: 16px;
+  }
+  .port .sail-row,
+  .port .deck {
+    gap: 4px;
+  }
+  .port .deck {
+    padding: 4px;
+  }
+  .port .party-row .slot {
+    min-height: 33px;
+  }
+  .dice-head .tricks {
+    padding: 3px 4px;
+    font-size: 17px;
+  }
+  .epilogue p {
+    font-size: 18px;
+  }
+  .epilogue .lost {
+    min-height: 96px;
+  }
+}
+@container playfield (max-width:355px) {
+  .port-links img {
+    display: none;
+  }
+  .port-links button {
+    font-size: 15px;
+  }
+  .dice-head:has(.tricks) .hand-line strong {
+    font-size: 15px;
+  }
+  .dice-head .show-hand small {
+    font-size: 15px;
+  }
+}
+@keyframes hop {
+  0%,
+  65%,
+  100% {
+    transform: translateY(0);
+  }
+  78% {
+    transform: translateY(-6px);
+  }
+}
+@keyframes float-light {
+  50% {
+    transform: translateY(-7px);
+  }
+}
+@keyframes fetch {
+  45% {
+    transform: translateX(170px) translateY(-22px) scaleX(-1);
+  }
+  55% {
+    transform: translateX(170px) scaleX(1);
+  }
+}
+.arena.fetch > img:nth-of-type(2),
+.arena.fetch-second > img:nth-of-type(3) {
+  animation: fetch 0.7s steps(9);
+}
+@media (prefers-reduced-motion: reduce) {
+  .harbor-scene .sprite,
+  .lost .actor,
+  .arena.fetch > img:nth-of-type(2) {
+    animation: none;
+  }
+}
+
+.asleep {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #9ddaff;
+  font-size: 17px;
+}
+.asleep img {
+  width: 25px;
+}
+.asleep b {
+  animation: hop 2.5s infinite;
+}
+.rare-finish {
+  animation-duration: 1.14s;
+}
+.arena.rare-hit {
+  box-shadow: inset 0 0 0 3px #ffe384;
+  background-color: #493679;
+  background-blend-mode: luminosity;
+}
+.arena .rare-burst {
+  position: absolute;
+  bottom: auto;
+  top: 2%;
+  left: 2%;
+  pointer-events: none;
+  white-space: nowrap;
+  z-index: 7;
+  font: clamp(10px, 3vw, 14px) Retro;
+  color: #fff68c;
+  background: #312060ed;
+  border: 2px solid #ffd766;
+  padding: 6px;
+  animation: pop-rare 1.05s steps(9) both;
+}
+@keyframes cower {
+  32%,
+  69% {
+    transform: translateX(26px) scale(0.8);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .arena.cheer img:nth-of-type(n + 2) {
+    animation: hop 0.32s steps(6) 2;
+  }
+  .arena.hide-crew img:nth-of-type(n + 2) {
+    animation: cower 0.72s steps(6);
+  }
+}
+
+.harbor .log-entry:disabled:not(.done) {
+  opacity: 0.82;
+  background: #142747;
+}
+.rare-burst div {
+  display: flex;
+  gap: 4px;
+  justify-content: center;
+  margin-top: 5px;
+}
+.rare-burst i {
+  background: #ffeda0;
+  color: #2a1844;
+  border-radius: 3px;
+  padding: 3px;
+  font: 16px/1 Text;
+  text-shadow: none;
+  animation: chime 0.55s steps(6) both;
+}
+@keyframes chime {
+  0% {
+    opacity: 0.35;
+  }
+  35% {
+    transform: translateY(-4px);
+    background: white;
+  }
+  65% {
+    opacity: 1;
+  }
+}
+.blooming img[data-token='argument'] {
+  filter: sepia(1) saturate(3) drop-shadow(0 0 4px #ffec5d);
+}
+.arena.dive img[data-token='nimbus'] {
+  animation: fetch 0.62s steps(9);
+}
+@container playfield (max-height:590px) {
+  .rare-burst div {
+    display: none;
+  }
+}
+.arena.rare-hit .impact-label {
+  top: 36%;
+}
+@keyframes pop-rare {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  30%,
+  90% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@container playfield (max-height:590px) {
+  .roll-fight.empowered {
+    gap: 2px;
+  }
+  .roll-fight .moves button {
+    padding: 3px 2px;
+    min-height: 41px;
+  }
+  .roll-fight .dice-mat {
+    gap: 2px;
+    padding-block: 5px;
+  }
+  .dice-head .tricks {
+    min-height: 34px;
+  }
+  .roll-fight .hand {
+    margin: 6px 0 10px;
+  }
+  .roll-fight .log {
+    max-height: 30px;
+    overflow: auto;
+  }
+  .roll-fight .dice-head .show-hand small {
+    font-size: 14px;
+  }
+  .roll-fight .vista.arena {
+    min-height: 70px;
+  }
+  .roll-fight .intent {
+    font-size: 15px;
+  }
+}

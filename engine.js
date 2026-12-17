@@ -1,3 +1,15 @@
+import {
+  friendship,
+  settle,
+  legends,
+  equipment,
+  built,
+  resist,
+  trackWin,
+  foes,
+  history,
+  dieOf,
+} from './tides.js'
 import { travelFoes, targets } from './tempest.js'
 import { chapters, fulfilled } from './quests.js'
 import { treasures, relicById, onHunt } from './relics.js'
@@ -36,6 +48,7 @@ export const storyGoods = Object.keys(gear)
 for (const { id, name, shape, stat, base, link, linked } of treasures) {
   gear[id] = [name, shape, stat, base, 'Touch ' + gear[link][0] + ' • ' + rules[linked][1], id]
 }
+Object.assign(gear, legends)
 export const goods = Object.keys(gear)
 export const labels = { atk: 'Attack', mag: 'Magic', def: 'Armor', hp: 'Life', crit: 'Crit %', fp: 'Focus' }
 export const bagSizes = [
@@ -90,9 +103,11 @@ export function fuse(s, it) {
   }
   return true
 }
+export const upgradeCost = (s, it) => Math.max(1, it.lv + 1 - Number(!!built(s, 2)))
 export function upgrade(s, it) {
-  if (s.battle || !s.items.includes(it) || it.lv >= 5 || s.gems <= it.lv) return false
-  s.gems -= ++it.lv
+  if (s.battle || !s.items.includes(it) || it.lv >= 5 || s.gems < upgradeCost(s, it)) return false
+  s.gems -= upgradeCost(s, it)
+  it.lv++
   return true
 }
 export const gearPower = (it, extra = 0) =>
@@ -146,6 +161,7 @@ export function newGame(c) {
           break search
         }
   }
+  settle(s)
   s.hp = stats(s).hp
   return s
 }
@@ -175,7 +191,9 @@ export function stats(s) {
     }
     return t.corners ? Math.max(dx, dy) === 1 : dx + dy === 1
   }
-  for (let it of s.items.filter((it) => it.x >= 0)) {
+  const fight = s.battle
+  if (fight?.monster === 5 && fight.hp && fight.turn < 2 && !fight.free) t.sealed = fight.sealed
+  for (let it of s.items.filter((it) => it.x >= 0 && it.id !== t.sealed)) {
     let id = it.id,
       p = cells(it),
       [, , k] = gear[id]
@@ -185,7 +203,10 @@ export function stats(s) {
     const link = (other, key, num) => {
       if (
         s.items.some(
-          (j) => j.id === other && cells(j).some(([a, b]) => p.some(([x, y]) => adjacent(x, y, a, b))),
+          (j) =>
+            j.id !== t.sealed &&
+            j.id === other &&
+            cells(j).some(([a, b]) => p.some(([x, y]) => adjacent(x, y, a, b))),
         )
       ) {
         t.links[id] = other
@@ -204,6 +225,7 @@ export function stats(s) {
     if (id === 'wing') link('lamp', 'mag', 10)
     if (id === 'crown') link('ring', 'def', 7)
   }
+  equipment(s, t, cells, adjacent)
   const links = Object.keys(t.links).length
   t.linkDamage = links * (t.link || 0)
   if (t.weave) t.def += links * t.weave
@@ -244,12 +266,21 @@ export function encounter(s, kind = 'wild', id = 0, random = Math.random) {
   if (v) {
     const size = [4.4, 5.5, 10, 8, 13, 27][v.stage]
     const challenge = v.calling ? [1, 1.3, 1.18, 1.42, 1.2, 1.25][v.stage] : 1
-    const route = v.route === 'secret' ? 1.5 : onHunt(v) ? 1.35 : 1
-    hp = Math.round((13 + l * 3.3) * size * challenge * (1 + r * 0.075) * (1 + v.heat * 0.22) * route)
+    const route = v.route === 'secret' ? 1.5 : v.stop?.kind === 1 ? 1.55 : onHunt(v) ? 1.35 : 1
+    hp = Math.round(
+      (13 + l * 3.3) *
+        size *
+        challenge *
+        (v.beyond ? (boss ? 1.8 : 1.45) : 1) *
+        (1 + r * 0.075) *
+        (1 + v.heat * 0.22) *
+        route,
+    )
   }
   s.battle = {
     kind,
     id,
+    store: s.tide?.vow === 'mercy' ? 2 : 0,
     l,
     hp,
     max: hp,
@@ -268,7 +299,16 @@ export function encounter(s, kind = 'wild', id = 0, random = Math.random) {
     log: 'Tap a die to change it before acting.',
     startPots: s.pots,
   }
-  if (v?.calling) {
+  if (v?.stop || v?.beyond) {
+    const b = s.battle
+    b.monster = v.stop?.foe ?? [0, 1, 2, 3, 4, 6][v.stage]
+    b.name = foes[b.monster][0]
+    if (b.monster === 5) b.sealed = s.items.find((it) => it.x >= 0)?.id
+    if (v.stop?.kind === 3) b.fp = 1
+    const t = stats(s)
+    b.fp = Math.min(t.fp, b.fp)
+    s.hp = Math.min(t.hp, s.hp)
+  } else if (v?.calling) {
     const trick =
       v.route === 'secret'
         ? 'vault'
@@ -358,6 +398,8 @@ export function intent(s) {
     'Drains life',
     'Night drain',
   ][r]
+  if (i === 4 && v?.heat >= 3) damage += Math.ceil(t.hp * (v.heat - 2) * 0.12)
+  if (b.monster === 0) damage += b.bagHit || 0
   if (b.broken & 2) damage = Math.ceil(damage * 0.75)
   if (b.trick === 'mimic') damage += Math.ceil(pattern(b.copy).sum * 0.35)
   if (b.trick === 'vault' && b.dice.reduce((n, f) => n + f, 0) % 2 !== b.turn % 2)
@@ -371,18 +413,22 @@ export function intent(s) {
       'Crush',
       shielded ? 'Shell • −' + Math.round((100 - (t.pierce || 0)) / 2) + '% physical' : 'Shell broken',
       'Siphon • steals 2 FP',
-      [
-        'Beacon flare',
-        'Riptide',
-        'Venom web',
-        'Supernova',
-        'Maelstrom',
-        'Time crash',
-        'Solar roar',
-        'Nightfall',
-      ][r] +
-        ' • ' +
-        special,
+      v?.beyond
+        ? 'Starfall • drain'
+        : v?.heat >= 3
+          ? 'Surge • Guard or Break'
+          : [
+              'Beacon flare',
+              'Riptide',
+              'Venom web',
+              'Supernova',
+              'Maelstrom',
+              'Time crash',
+              'Solar roar',
+              'Nightfall',
+            ][r] +
+            ' • ' +
+            special,
     ][i],
   }
 }
@@ -426,6 +472,7 @@ export function turn(s, k, rand = Math.random) {
     b.hp <= 0
   )
     return
+  const prior = history(s, b, t)
   const e = intent(s),
     r = s.voyage?.r ?? s.r,
     hand = score(s, t)
@@ -437,7 +484,13 @@ export function turn(s, k, rand = Math.random) {
     charge = 0
   if (hand.hunt?.met) b.found = true
   // Preview uses a shallow battle copy. Defer persistent credit until victory.
-  if (s.voyage && !fulfilled(s, r) && chapters[r].test(hand)) b.favor = true
+  if (s.voyage && !s.voyage.beyond && !fulfilled(s, r) && chapters[r].test(hand)) b.favor = true
+  if (prior) b.previous = prior
+  if (hand.run >= 3) b.playedRun = true
+  if (k === 'guard') b.guarded = true
+  if (hand.pairs) b.free = true
+  if (b.monster === 3 && hand.run >= 3) b.cracked = true
+  b.played = { ...b.played, [hand.name]: (b.played?.[hand.name] || 0) + 1 }
   const chain = hand.chain
   const reflects = b.trick === 'mimic' && pattern(b.copy).name === hand.name
   if ((b.trick === 'pirate' && b.ransom) || (b.trick === 'mimic' && !reflects)) b.passage = true
@@ -467,12 +520,16 @@ export function turn(s, k, rand = Math.random) {
     dmg = [2.15 * t.atk, 2.4 * t.mag, 1.8 * t.atk, 1.65 * t.mag][s.c]
     if (!s.c) guard = 0.4
     spell = s.c % 2 === 1
+    if (s.voyage && s.c === 2) dmg += t.atk * 0.32
     if (s.c === 3) {
       heal = 0.25
+      // Convert excess healing into a thorn strike, capped by base health.
+      if (s.voyage) dmg += Math.max(0, Math.min(t.hp * 0.25, s.hp - t.hp * 0.75)) * 0.42
       // Petals guarantees one 2. Matching twos reward a healing build.
       if (s.voyage && hand.counts[2]) dmg += t.hp * (hand.counts[2] === 1 ? 0.12 : 0.2)
     }
   }
+  if (s.voyage && s.c === 3 && k === 'attack') dmg += t.hp * 0.065
   if (k === 'bolt' || k === 'ice' || k === 'wave') {
     spell = true
     dmg = t.mag * { bolt: 2, ice: 1.55, wave: 3 }[k]
@@ -536,9 +593,14 @@ export function turn(s, k, rand = Math.random) {
     if (t.leech) heal += 0.08
   }
   const wasCalm = b.kind === 'boss' && b.hp > b.max / 2
-  const scale = reflects ? 0.5 : 1
+  const scale = reflects || resist(b, hand) ? 0.5 : 1
+  if (t.thirst && dmg) dmg += Math.min(0.5, heal + hand.heal / 100) * t.hp * (t.cupAwake ? 0.62 : 0.42)
+  if (t.argument && dmg && hand.counts[6]) b.store = 0
   const base = Math.round((dmg * hand.power * scale) / 100)
   const hits = dmg && chain ? chain.hits.map((n) => Math.ceil(n * scale)) : []
+  const pair = friendship(s)
+  const dive = !!dmg && pair?.ready && pair.duo === 1 && hand.counts[6]
+  if (dive) hits.push(Math.ceil(Math.max(t.mag, t.atk) * 1.35 * scale))
   if (allyStrike) hits.push(Math.ceil(allyStrike * scale))
   dmg = base + hits.reduce((sum, x) => sum + x, 0)
   if (chain?.freeze) {
@@ -547,11 +609,14 @@ export function turn(s, k, rand = Math.random) {
   }
   if (chain?.shatter && hits.length) b.frozen = false
   if (chain?.risk) s.hp -= chain.risk
-  const part = b.aim && hand.goal?.met && dmg ? targets(r)[b.aim] : ''
+  const toll = dieOf(s) === 'cursed' && b.special >= 0 ? Math.min(s.hp - 1, Math.ceil(t.hp * 0.05)) : 0
+  s.hp -= toll
+  const part = b.aim && hand.goal?.met && dmg ? targets(r, s.voyage?.beyond)[b.aim] : ''
   if (part) {
     b.broken = (b.broken || 0) | (1 << b.aim)
     b.aim = 0
   }
+  b.high = Math.max(b.high || 0, dmg)
   b.dealt = dmg
   b.fp += hand.focus
   heal += hand.heal / 100
@@ -570,7 +635,14 @@ export function turn(s, k, rand = Math.random) {
       (1 + (t.remedy || 0) / 100),
   )
   b.hp = Math.max(0, b.hp - dmg)
-  const hit = b.hp && !stun ? Math.round(e.damage * (1 - guard) * (1 - hand.block / 100)) : 0
+  const hit =
+    b.hp && !stun
+      ? Math.round(
+          (e.damage - (k === 'guard' && b.monster === 0 ? b.bagHit || 0 : 0)) *
+            (1 - guard) *
+            (1 - hand.block / 100),
+        )
+      : 0
   b.taken = hit
   if (hit) b.firstHit = true
   if (e.i === 3 && hit && !guard) b.fp -= 2
@@ -588,6 +660,15 @@ export function turn(s, k, rand = Math.random) {
   }
   const transform = wasCalm && b.hp > 0 && b.hp <= b.max / 2
   b.fx = {
+    faces: [...b.dice],
+    dive,
+    rare:
+      hand.name === 'Perfect Straight' || hand.top >= 5 || hand.counts[7]
+        ? hand.counts[7]
+          ? 'SEVENTH FACE'
+          : hand.name.toUpperCase()
+        : '',
+    pair: hand.pairs > 0,
     base,
     hits,
     summoned,
@@ -599,10 +680,10 @@ export function turn(s, k, rand = Math.random) {
     life,
     guard,
     stun,
-    risk: chain?.risk,
+    risk: (chain?.risk || 0) + toll,
     freeze: chain?.freeze,
     shatter: chain?.shatter && !!hits.length,
-    summon: s.voyage?.calling === 'summoner' && !!hits.length,
+    summon: !!dive || (s.voyage?.calling === 'summoner' && !!hits.length),
     broken: !!hand.goal?.met,
     paid: b.paid,
   }
@@ -610,7 +691,7 @@ export function turn(s, k, rand = Math.random) {
   if (b.cd) b.cd--
   if (b.break) b.break--
   b.log = [
-    transform ? 'Fury!' : '',
+    transform ? 'Fury!' : dive ? 'Dragon dive!' : '',
     summoned != null
       ? story[summoned].skill
       : part
@@ -622,9 +703,9 @@ export function turn(s, k, rand = Math.random) {
             : chain?.freeze
               ? 'Frozen!'
               : hits.length
-                ? (chain.shatter ? 'Shatter' : 'Spirits') + ' ×' + hits.length
+                ? (chain?.shatter ? 'Shatter' : 'Spirits') + ' ×' + hits.length
                 : '',
-    chain?.risk ? '−' + chain.risk + ' HP' : '',
+    b.fx.risk ? '−' + b.fx.risk + ' HP' : '',
     crit ? 'Critical!' : '',
     dmg ? 'Dealt ' + dmg : '',
     life ? 'Heal ' + life : '',
@@ -645,6 +726,7 @@ export function preview(s, k) {
 }
 export function migrate(s) {
   if (!s) return s
+  settle(s)
   if (!s.roster) {
     s.roster = []
     s.party = []
@@ -674,6 +756,7 @@ export function reward(s, rand = Math.random) {
   if (t.fortune) gold = Math.ceil(gold * (1 + t.fortune / 100))
   s.gold += gold
   s.wins++
+  trackWin(s, b)
   z.kills++
   if (multi > 1) mark(s, b.kind, b.id)
   let extra = []

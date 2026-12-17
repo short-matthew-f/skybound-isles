@@ -1,7 +1,9 @@
+import { trackWin, logNews, built, canSail, roadsFor, legacyNames, fragments } from './tides.js'
 import { callings } from './tempest.js'
 import { resolveQuest } from './quests.js'
 import { relics, onHunt, huntYield } from './relics.js'
 import { boons, diceKit, recruit, techniques } from './dice.js'
+import { story } from './story.js'
 import { migrate, encounter, stats, classes, give, gain, gear } from './engine.js'
 
 export const drops = [
@@ -17,7 +19,7 @@ export const drops = [
 export const heatRules = [
   'Foes scale to your level and gain 22% life and 16% power per Heat.',
   'One fewer reroll each turn.',
-  'Combat healing loses 30% effectiveness.',
+  'Healing −30%. Fury hits harder. Guard or Break to soften it.',
   'Bosses can use fury at full life.',
   'Start each fight with half focus.',
 ]
@@ -29,6 +31,9 @@ export const haul = (h) => 2 + Math.floor(h / 2)
 export const bonus = (h) => 1 + h * 0.35
 export const petFor = (r) => (r % 2 === 0 ? 8 + r / 2 : null)
 export function beginVoyage(s, r, h, target, rand = Math.random) {
+  return embark(s, r, h, target, rand, false)
+}
+function embark(s, r, h, target, rand, beyond) {
   migrate(s)
   if (
     s.voyage ||
@@ -40,14 +45,15 @@ export function beginVoyage(s, r, h, target, rand = Math.random) {
     !drops[r].includes(target)
   )
     return false
-  s.records[r].briefed = true
+  if (!beyond) s.records[r].briefed = true
   s.world = r
   s.heat = h
   s.sailing = true
   s.voyage = {
     r,
-    heat: h,
-    level: level(s, r, h),
+    ...(beyond ? { beyond: true } : {}),
+    heat: beyond ? Math.min(3, s.tide.veil) : h,
+    level: beyond ? Math.max(39, s.lv) : level(s, r, h),
     stage: 0,
     firstFoe: r === 0 && !s.records[r].wins ? 'pirate' : rand() < 0.5 ? 'pirate' : 'mimic',
     target,
@@ -61,6 +67,9 @@ export function beginVoyage(s, r, h, target, rand = Math.random) {
   s.hp = stats(s).hp
   nextFight(s, rand)
   return true
+}
+export function sailBeyond(s, rand = Math.random) {
+  return !!canSail(s) && embark(s, 7, 0, 'crown', rand, true)
 }
 function nextFight(s, rand) {
   const v = s.voyage
@@ -140,7 +149,11 @@ export function bargain(s, key, offering) {
 export function takeRoute(s, key, rand = Math.random) {
   const v = s.voyage
   if (!v?.fork || v.visit || s.battle || ![2, 4].includes(v.stage)) return false
-  if (key === 'secret') {
+  if (Number.isInteger(key) && key >= 0 && key < 4) {
+    v.stop = { ...roadsFor(v)[key], kind: key }
+    if (!key) s.hp = Math.min(stats(s).hp, s.hp + Math.ceil(stats(s).hp * 0.5))
+    key = 'detour'
+  } else if (key === 'secret') {
     if (!v.passage || !v.calling) return false
   } else if (!['port', 'hunt'].includes(key)) return false
   delete v.passage
@@ -160,26 +173,29 @@ export function finishStage(s, rand = Math.random) {
     t = stats(s)
   const boss = v.stage === 5,
     elite = b.kind !== 'wild',
-    first = !s.records[r].wins
+    first = v.beyond ? !s.tide.veil : !s.records[r].wins
   const xp = Math.round((130 + r * 98) * (first ? 1 : 0.46) * (boss ? 1.45 : 0.78) * bonus(h))
   const gold = Math.round((12 + r * 4) * (boss ? 3 : 1) * bonus(h) * (1 + (t.fortune || 0) / 100))
   const stolen = elite && !!t.steal
   const rest = v.route === 'port'
-  const gift = resolveQuest(s)
+  const gift = v.beyond ? 0 : resolveQuest(s)
   let gems =
     gift +
+    (v.stop?.kind === 0 ? 2 : 0) +
     (rest && v.stage === 2 ? 2 : 0) +
     (elite ? 1 : 0) +
     (boss ? 2 + h : 0) +
     (stolen ? 2 : 0) +
     Number(rand() < (t.finds || 0) / 100)
-  const tonic = Number(elite) + Number(stolen)
+  const tonic =
+    Number(elite) + Number(stolen) + Number(v.stop?.kind === 0) + Number(!v.stage && !!built(s, 6))
   s.gold += gold
   v.gold += gold
   s.gems += gems
   s.pots += tonic
   v.xp += xp
   s.wins++
+  trackWin(s, b)
   const ding = gain(s, xp)
   const extra = []
   const drop = (id, count = 1) => {
@@ -201,6 +217,18 @@ export function finishStage(s, rand = Math.random) {
       v.recruits.push(id)
     }
   }
+  if (b.mercy) join(13)
+  if (v.stop) {
+    const { kind, loot } = v.stop
+    if (kind === 1 || (kind === 3 && b.playedRun)) drop(loot, 1 + Math.floor(h / 2))
+    if (kind === 3 && !b.playedRun) extra.push('Shrine silent • No Run')
+    if (kind === 2) {
+      if (!b.guarded) extra.push('Castaway missed • Guard once')
+      else if (!s.roster.includes(12)) join(12)
+      else drop('glass', 1 + Math.floor(h / 2))
+    }
+    delete v.stop
+  }
   if (!v.stage && petFor(r) !== null) join(petFor(r))
   if (v.stage === 1 || v.stage === 3) drop(classes[s.c][4])
   if (v.stage === 2 || v.stage === 4) drop(drops[r][Math.floor(rand() * 3)])
@@ -216,10 +244,19 @@ export function finishStage(s, rand = Math.random) {
   delete v.route
   if (boss) {
     join(r)
-    drop(target, haul(h) * (v.boons.includes('shadow') ? 2 : 1))
-    const record = s.records[r]
-    record.wins++
-    record.best = Math.max(h, record.best)
+    drop(target, haul(h) * (v.boons.includes('shadow') ? 2 : 1) + Number(!!built(s, 3)))
+    if (v.beyond) {
+      s.tide.veil++
+      s.tide.die = 'star'
+      drop(legacyNames[(s.tide.veil - 1) % 3], 2)
+      logNews(s, 'Time flows again • The Seventh Die can now travel to any island.')
+    } else {
+      const record = s.records[r]
+      if (first) logNews(s, 'Page ' + (r + 1) + ' • ' + fragments[r])
+      if (h >= 1 && record.best < 1) logNews(s, 'New Heat timber • ' + story[r].town)
+      record.wins++
+      record.best = Math.max(h, record.best)
+    }
   }
   v.gems += gems
   v.report = {
@@ -237,7 +274,8 @@ export function finishStage(s, rand = Math.random) {
     first,
   }
   v.stage++
-  const restoration = 0.16 + (t.after || 0) / 100 + (v.boons.includes('rescue') ? 0.12 : 0)
+  const restoration =
+    0.16 + (built(s, 0) ? 0.05 : 0) + (t.after || 0) / 100 + (v.boons.includes('rescue') ? 0.12 : 0)
   s.hp = Math.min(t.hp, s.hp + Math.ceil(t.hp * restoration))
   // A level up may have increased max life.
   if (ding || boss) s.hp = stats(s).hp

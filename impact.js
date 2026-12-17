@@ -4,8 +4,8 @@ export function impact(arena, b, tone) {
   const fx = b.fx
   if (!fx) return
   const { base, hits, crit, freeze, shatter, summon, transform, spell, life, guard, broken, paid } = fx
-  const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches
-  const strong = crit || transform || broken || shatter
+  const motion = !fx.fast && !matchMedia('(prefers-reduced-motion: reduce)').matches
+  const strong = fx.rare || crit || transform || broken || shatter
   const mint = '#6fffb2',
     ice = '#83edff',
     gold = '#ffcd49',
@@ -25,28 +25,58 @@ export function impact(arena, b, tone) {
               : life && !base
                 ? mint
                 : '#fff0a3'
-  const sounds = transform
-    ? [47, 43, 38, 35]
-    : shatter
-      ? [94, 87, 101, 89]
-      : freeze
-        ? [72, 79, 91]
-        : summon
-          ? [67, 74, 79, 86]
-          : crit || broken
-            ? [60, 84, 96]
-            : spell
-              ? [64, 71, 83]
-              : base
-                ? [48, 39]
-                : life
-                  ? [72, 79, 84]
-                  : [50, 57]
+  const sounds =
+    fx.rare && !fx.fast
+      ? fx.rare === 'SEVENTH FACE'
+        ? [60, 67, 74, 79, 84, 86, 91]
+        : [67, 69, 71, 72, 74, 79]
+      : transform
+        ? [47, 43, 38, 35]
+        : shatter
+          ? [94, 87, 101, 89]
+          : freeze
+            ? [72, 79, 91]
+            : summon
+              ? [67, 74, 79, 86]
+              : crit || broken
+                ? [60, 84, 96]
+                : spell
+                  ? [64, 71, 83]
+                  : base
+                    ? [48, 39]
+                    : life
+                      ? [72, 79, 84]
+                      : [50, 57]
   sounds.forEach((n, i) =>
-    setTimeout(() => tone(n, 0.11, 0.04, spell || summon ? 'sine' : i ? 'triangle' : 'square'), i * 53),
+    setTimeout(
+      () => tone(n, 0.11, 0.04, spell || summon ? 'sine' : i ? 'triangle' : 'square'),
+      i * (fx.rare ? 85 : 53),
+    ),
   )
   if (!motion || !arena) return
   const damage = base > 0
+  if (fx.dive) arena.classList.add('dive')
+  if (fx.pair) arena.classList.add('cheer')
+  if (transform) arena.classList.add('hide-crew')
+  if (fx.rare) {
+    arena.classList.add('rare-hit')
+    const banner = document.createElement('div')
+    banner.className = 'rare-burst'
+    banner.innerText = fx.rare
+    arena.append(banner)
+    const row = document.createElement('div')
+    for (const [i, n] of [...fx.faces].sort((a, b) => a - b).entries()) {
+      const face = document.createElement('i')
+      face.textContent = n
+      face.style.animationDelay = i * 80 + 'ms'
+      row.append(face)
+    }
+    banner.append(row)
+    setTimeout(() => {
+      arena.classList.remove('rare-hit')
+      banner.remove()
+    }, 1060)
+  }
   arena.classList.add(damage ? 'hit' : 'guard')
   const canvas = document.createElement('canvas')
   canvas.className = 'impact'
@@ -101,7 +131,7 @@ export function impact(arena, b, tone) {
   message.append(num)
   arena.append(message)
   const total = hits.length,
-    end = 560 + total * 62 + (transform ? 220 : 0)
+    end = (fx.rare ? 990 : 560) + total * 62 + (transform ? 220 : 0)
   const start = performance.now()
   if (transform)
     arena.querySelector('#monster')?.animate?.(
@@ -205,10 +235,11 @@ export function impact(arena, b, tone) {
 // Keep the last strike visible briefly over the results, including one-hit wins.
 // The original arena has already been detached and contains no active controls.
 export function finale(arena, b, tone) {
-  if (!arena || matchMedia('(prefers-reduced-motion: reduce)').matches) return impact(null, b, tone)
+  if (b.fx.fast || !arena || matchMedia('(prefers-reduced-motion: reduce)').matches)
+    return impact(null, b, tone)
   const game = document.querySelector('#game')
   const layer = document.createElement('div')
-  layer.className = 'last-hit'
+  layer.className = 'last-hit' + (b.fx.rare ? ' rare-finish' : '')
   arena.inert = true
   layer.setAttribute('aria-hidden', 'true')
   arena.querySelectorAll('button,.break-goal,.impact,.impact-label').forEach((el) => el.remove())
@@ -216,5 +247,5 @@ export function finale(arena, b, tone) {
   layer.append(arena)
   game.append(layer)
   impact(arena, b, tone)
-  setTimeout(() => layer.remove(), 720)
+  setTimeout(() => layer.remove(), b.fx.rare ? 1180 : 720)
 }

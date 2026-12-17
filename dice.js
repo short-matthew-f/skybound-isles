@@ -1,3 +1,4 @@
+import { built, newPets, friendship, drawSpecial, afterReroll, scoreTides } from './tides.js'
 import { combo, bloodPrice, canBleed, callingPowers } from './tempest.js'
 import { chapters, fulfilled } from './quests.js'
 import { treasures, relicById, onHunt, huntGoal } from './relics.js'
@@ -7,6 +8,12 @@ import { story } from './story.js'
 // the tree, backpack, crew screen and battle come from this table.
 export const rules = {
   ...callingPowers,
+  wrath: [
+    'Reckoning',
+    'Reroll below 6 to charge. A hit with a 6 releases it. +2 attack per other item sharing a row.',
+  ],
+  rewind: ['Rewind', 'Tricks restores one turn per fight.'],
+  thirst: ['Thirst', 'Beside a weapon, healing adds damage. Beside armor, gain block.'],
   spin: ['Spin', 'Add 2. Wrap from 6 to 1.'],
   ebb: ['Ebb', 'Subtract 2. Wrap from 1 to 6.'],
   left: ['Trace', 'Copy the die to the left. Wrap at the start.'],
@@ -52,6 +59,9 @@ export const rules = {
 }
 export const gearRules = {
   ...Object.fromEntries(treasures.map((r) => [r.id, r.rule])),
+  argument: 'wrath',
+  glass: 'rewind',
+  cup: 'thirst',
   blade: 'flip',
   rod: 'double',
   bow: 'mirror',
@@ -136,6 +146,7 @@ export const crew = [
   { name: 'Kiko', rule: 'weight', r: 2 },
   { name: 'Sprig', rule: 'drain', r: 4 },
   { name: 'Flick', rule: 'wild', r: 6 },
+  ...newPets,
 ]
 export const describe = (key) => rules[key][0] + ' • ' + rules[key][1]
 export const activeCrew = (s) => s.party ?? (s.zones[s.r].guest ? [s.r] : [])
@@ -186,7 +197,7 @@ export function diceKit(s, t) {
   }
   let stars = 0
   for (const it of s.items)
-    if (it.x >= 0) {
+    if (it.x >= 0 && it.id !== t.sealed) {
       add(gearRules[it.id], it.id)
       if (t.links[it.id] && relicById[it.id]) add(relicById[it.id].linked, relicById[it.id].name + ' link')
       stars += it.tier || 0
@@ -201,6 +212,9 @@ export function diceKit(s, t) {
     add(skies[v.r][1], skies[v.r][0])
     for (const key of v.boons) add(key, 'Voyage')
   }
+  const duo = friendship(s)
+  if (duo?.ready && duo.duo === 6 && !s.battle?.turn) add('craft', 'Stolen time')
+  if (built(s, 5) && !s.battle?.turn) add('craft', 'Hangar')
   const repeats = edits.reduce((n, key) => n + effects[key] - 1, 0)
   const links = Object.keys(t.links).length
   return {
@@ -224,9 +238,14 @@ export function rollHand(s, t, rand = Math.random) {
     : 3 + Number(b.kind !== 'wild') + Number(b.kind === 'boss')
   const count = Math.min(6, base + (kit.effects.wildwind || 0) + (b.turn ? 0 : kit.effects.echo || 0))
   b.dice = Array.from({ length: count }, () => roll(rand))
+  drawSpecial(s, b, rand)
+  b.rolled = 0
   if (b.trick === 'pirate') {
     b.stolen = Math.max(...b.dice)
-    b.dice.splice(b.dice.indexOf(b.stolen), 1)
+    const stolenAt = b.dice.indexOf(b.stolen)
+    b.stoleSpecial = stolenAt === b.special
+    if (b.stoleSpecial) b.special = -1
+    b.dice.splice(stolenAt, 1)
     b.ransom = 0
   }
   if (s.voyage?.calling === 'bloodKnight') b.paid = 0
@@ -238,13 +257,16 @@ export function rollHand(s, t, rand = Math.random) {
 }
 export function resultFace(b, key) {
   const i = b.selected
-  return techniques[key]?.(b.dice[i], b.dice, i)
+  if (i === b.jammed || b.dice[i] === 7) return b.dice[i]
+  const n = techniques[key]?.(b.dice[i], b.dice, i)
+  return n > 6 ? b.dice[i] : n
 }
 export function changeDie(s, t, key, rand = Math.random) {
   const b = s.battle
   if (!b?.hp || !s.hp || !b.dice?.[b.selected]) return false
   const kit = diceKit(s, t),
     i = b.selected
+  if (i === b.jammed) return false
   if (key === 'blood') {
     if (!canBleed(s, t)) return false
     b.undo.push({ dice: [...b.dice], selected: i, paid: 0, blood: true })
@@ -255,7 +277,8 @@ export function changeDie(s, t, key, rand = Math.random) {
     if (!b.rerolls) return false
     b.undo = []
     b.rerolls--
-    b.dice[i] = Math.max(roll(rand), kit.effects.weight ? 3 : 1)
+    b.rolled = (b.rolled || 0) + 1
+    b.dice[i] = afterReroll(s, b, i, t, rand, Math.max(roll(rand), kit.effects.weight ? 3 : 1))
   } else {
     if (!b.edits || !kit.edits.includes(key)) return false
     const n = resultFace(b, key)
@@ -287,12 +310,12 @@ export const sequences = [
   ['Perfect Straight', 180],
 ]
 export function pattern(d) {
-  const counts = Array(7).fill(0)
+  const counts = Array(8).fill(0)
   for (const n of d) counts[n]++
   let streak = 0,
     run = 0,
     start = 0
-  for (let face = 1; face <= 6; face++) {
+  for (let face = 1; face <= 7; face++) {
     streak = counts[face] ? streak + 1 : 0
     if (streak > run) {
       run = streak
@@ -321,7 +344,7 @@ export function score(s, t) {
     b = s.battle,
     hand = pattern(b.dice)
   const { sum, bonus, counts: c, top, run, pairs } = hand
-  const odd = c[1] + c[3] + c[5],
+  const odd = c[1] + c[3] + c[5] + c[7],
     even = c[2] + c[4] + c[6]
   const goal = weakness(s, hand)
   let hunt = null
@@ -360,7 +383,7 @@ export function score(s, t) {
   effect('high', sum >= 16 && 35)
   effect('thrift', b.rerolls * 8)
   effect('shadow', 60)
-  effect('chase', (kit.rolls - b.rerolls - (b.ransom || 0)) * 9)
+  effect('chase', (b.rolled ?? kit.rolls - b.rerolls - (b.ransom || 0) - (b.spent || 0)) * 9)
   effect('cinders', c[1] && c[6] && 45)
   const interlock = pairs >= 2 || top >= 4
   effect('gears', interlock && 40)
@@ -380,6 +403,7 @@ export function score(s, t) {
     record('power', 'Queen’s wager', 65)
     record('block', 'Queen’s wager', total.block)
   }
+  scoreTides(s, t, hand, record)
   if (b.broken & 4) record('power', 'Exposed core', 40)
   const cap = goal?.met ? 90 : 75
   if (total.block > cap) record('block', 'Block limit', cap - total.block)
@@ -409,5 +433,5 @@ export function weakness(s, { counts: c, run, pairs, top, sum }, target = s.batt
     ['23+ pips', sum >= 23],
   ]
   const id = ((b.sprite % 8) + (target || (b.hp <= b.max / 2 ? 3 : 0))) % 8
-  return { label: goals[id][0], met: goals[id][1] }
+  return { label: goals[id][0], met: goals[id][1] || !!c[7] }
 }

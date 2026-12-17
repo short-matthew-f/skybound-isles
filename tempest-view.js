@@ -1,3 +1,5 @@
+import { trick } from './tides.js'
+import { finishStage } from './voyage.js'
 import { callings, bondsFor, targets, targetEffects, travelFoes, aim, reclaim } from './tempest.js'
 import { gear, stats, fusionCost } from './engine.js'
 import { describe, gearRules, crew, pattern, weakness, rules } from './dice.js'
@@ -145,7 +147,7 @@ export function tempestView(ui, die) {
     const curse = sign(
       'The black pearl',
       'Add +0.60 to your damage multiplier. Lose one reroll per turn (minimum one left). Defeat the guardian for ' +
-        haul(v.heat) * 2 +
+        (haul(v.heat) * 2 + Number(!!s.tide.town.includes(3))) +
         ' copies of ' +
         item(v.target) +
         '. The curse ends with this voyage.',
@@ -225,7 +227,7 @@ export function tempestView(ui, die) {
         )
     game.innerHTML =
       '<section class="console chapter visitor"><div class="chapter-title"><b>' +
-      story[r].town +
+      (v.beyond ? 'Everafter' : story[r].town) +
       ' • ' +
       stage +
       '/6</b><strong>' +
@@ -283,7 +285,7 @@ export function tempestView(ui, die) {
     const button = (label, fn, aria, style = '') =>
       btn(label + ' ›', fn, 'tactic ' + style, 'aria-label="' + aria + '"')
     if (b.kind === 'boss') {
-      const parts = targets(v.r)
+      const parts = targets(v.r, v.beyond)
       const pick = () =>
         panel(
           'Choose a target',
@@ -317,6 +319,11 @@ export function tempestView(ui, die) {
       if (reclaim(s)) {
         tone(84)
         close()
+        if (s.party.includes(8)) {
+          if (!b.fx?.fast)
+            ui.game.querySelector('.arena')?.classList.add(s.party[0] === 8 ? 'fetch' : 'fetch-second')
+          ui.toast('Mochi retrieved your die!')
+        }
       }
     }
     const rulesPanel = () =>
@@ -329,6 +336,17 @@ export function tempestView(ui, die) {
             ? tag('Copied • ' + copied.name) + '<div class="mini-hand">' + b.copy.map(die).join('') + '</div>'
             : '') +
           (b.passage ? tag('✓ Passage opens on victory') : '') +
+          (copied && !s.roster.includes(13)
+            ? small('The chest is shivering. Lower it to half life, then offer mercy to recruit Tuppence.') +
+              primary(
+                'Spare Mirror Maw',
+                b.hp <= b.max / 2
+                  ? () => {
+                      if (trick(s, 'spare') && finishStage(s)) close()
+                    }
+                  : null,
+              )
+            : '') +
           (b.stolen ? primary('Reclaim ' + b.stolen + ' • 1 reroll', b.rerolls ? rescue : null) : '') +
           btn('Back to battle', close),
       )
@@ -341,7 +359,9 @@ export function tempestView(ui, die) {
       )
     if (copied)
       return button(
-        'Copy • ' + copied.name + (hand.name === copied.name ? ' −50%' : ' ✓'),
+        (b.hp <= b.max / 2 && !s.roster.includes(13) ? 'Spare? • ' : 'Copy • ') +
+          copied.name +
+          (hand.name === copied.name ? ' −50%' : ' ✓'),
         rulesPanel,
         'Mimic hand',
         hand.name === copied.name ? '' : 'good',

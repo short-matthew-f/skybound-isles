@@ -135,7 +135,12 @@ const heroes = [
   '....xxxxx..../...xwwwwwx.../..xwwgggwwx../.xwwggygwwsx./.xwgggggggsx./.xwhhhhhhhsx./.xwxfffxffwx./.xwxfffxffwx./..xwffffwwx../.xwwlgglwwx../.xwslgglswx../.xfsllllsfx../.xswwggwwsx../.xwwwggwwwx../.xggggggggx../..xxx..xxx...',
 ]
 const cache = {}
+const tokens = { argument: 44, glass: 45, cup: 46, nimbus: 40, tuppence: 41, sol: 42 }
 export function icon(k) {
+  if (tokens[k]) {
+    if (!cache.star) icon('star')
+    return '<img class="sprite" alt="" data-token="' + k + '" src="' + (cache[k] || cache.star) + '">'
+  }
   if (!cache[k]) {
     let hero = typeof k === 'number',
       c = canvas(13, hero ? 16 : 13)
@@ -226,17 +231,29 @@ function atlas(file, offset) {
       const c = canvas(314),
         ctx = c.getContext('2d', { willReadFrequently: true })
       ctx.drawImage(sprites, (i % 4) * w, Math.floor(i / 4) * h, w, h, 0, 0, 314, 314)
+      if (offset === 32 && i >= 8) {
+        // The tips of the wings just cross the last grid seam.
+        ctx.clearRect(0, i >= 12 ? 0 : 306, 314, i >= 12 ? 12 : 8)
+      }
       const d = ctx.getImageData(0, 0, 314, 314)
       for (let j = 0; j < d.data.length; j += 4)
         if (d.data[j + 1] > 1.25 * Math.max(d.data[j + 2], d.data[j]) + 20) d.data[j + 3] = 0
       ctx.putImageData(d, 0, 0)
       beasts[offset + i] = c
+      for (const [id, n] of Object.entries(tokens))
+        if (n === offset + i) {
+          const thumb = canvas(64)
+          thumb.getContext('2d').drawImage(c, 0, 0, 64, 64)
+          cache[id] = thumb.toDataURL()
+          for (const img of document.querySelectorAll('[data-token="' + id + '"]')) img.src = cache[id]
+        }
     }
   }
   sprites.src = file
 }
 atlas('monsters.png', 0)
 atlas('tempest.png', 16)
+atlas('seventh.png', 32)
 export function paintSprite(c, index) {
   if (!c?.isConnected) return
   if (!beasts[index]) return setTimeout(() => paintSprite(c, index), 120)
@@ -463,7 +480,7 @@ export function host(r) {
 }
 
 export function portrait(id) {
-  if (id >= 8) return icon(['mochi', 'kiko', 'sprig', 'flick'][id - 8])
+  if (id >= 8) return icon(['mochi', 'kiko', 'sprig', 'flick', 'nimbus', 'tuppence', 'sol'][id - 8])
   const key = 'crew' + id
   if (!cache[key]) {
     const c = canvas(13, 16)
@@ -788,4 +805,166 @@ export function chart(r, relic) {
   rect(93, 68, 7, 1, foam)
   charts[r] = c.toDataURL()
   return charts[r]
+}
+
+// Gullhaven is assembled from saved projects on a 208 × 108 pixel stage.
+export function village(s) {
+  const c = canvas(208, 108),
+    g = c.getContext('2d'),
+    has = (i) => s.tide.town.includes(i)
+  const rect = (x, y, w, h, color) => paint(g, Math.round(x), Math.round(y), w, h, color)
+  const sky = g.createLinearGradient(0, 0, 0, 70)
+  sky.addColorStop(0, '#383788')
+  sky.addColorStop(0.55, '#e175a5')
+  sky.addColorStop(1, '#ffe49c')
+  rect(0, 0, 208, 70, sky)
+  for (let y = -14; y <= 14; y++) {
+    const x = Math.round(Math.sqrt(196 - y * y))
+    rect(149 - x, 42 + y, 2 * x + 1, 1, cream)
+  }
+  for (let i = 0; i < 56; i++) {
+    const x = (i * 71) % 208,
+      y = (i * i * 23) % 45
+    rect(x, y, 1, 1, cream)
+    if (i % 7 === 0) rect(x, y + 14, 25, 2, '#ffd199')
+  }
+  for (let x = 0; x < 208; x++) {
+    const y = 45 + Math.round(6 * Math.sin(x * 0.1) + Math.cos(x * 0.32) * 2)
+    rect(x, y, 1, 64 - y, '#8863aa')
+    rect(x, y + 9, 1, 64 - y, '#554c92')
+  }
+  rect(0, 62, 208, 46, '#3265ad')
+  for (let i = 0; i < 130; i++) {
+    const x = (i * 73) % 208,
+      y = ((i * 29) % 45) + 63
+    rect(x, y, 3 + (i % 11), 1, Math.abs(x - 145) < 14 ? '#ffcb86' : i % 3 ? '#5da6c3' : '#254c94')
+  }
+  function shore(x, y, w, h) {
+    for (let j = -h; j <= h; j++) {
+      const z = Math.round(w * Math.sqrt(1 - (j / h) ** 2))
+      rect(x - z - 3, y + j + 7, z * 2 + 6, 3, '#7efaff')
+      rect(x - z, y + j + 1, z * 2, 7, '#583657')
+      rect(x - z, y + j + 1, z * 2, 3, '#d97a48')
+      rect(x - z, y + j, z * 2, 2, '#83b557')
+      if (j % 3 === 0) rect(x - z + 3, y + j, z, 1, '#b8d463')
+    }
+  }
+  shore(70, 68, 88, 18)
+  shore(188, 62, 18, 7)
+  for (let x of [1, 10, 34, 59, 88, 113, 175, 194, 130, 8, 52])
+    stamp(g, tree, x - 5, x === 52 || x === 8 ? 64 : 44, { l: '#a3d65d', t: '#347769', d: '#264568' })
+  if (has(0)) {
+    for (let i = 0; i < 36; i++) {
+      rect(182 + Math.floor(i / 13), 61 - i, 14 - 2 * Math.floor(i / 13), 1, ink)
+      rect(183 + Math.floor(i / 13), 61 - i, 12 - 2 * Math.floor(i / 13), 1, i % 14 < 7 ? cream : '#e64147')
+    }
+    rect(181, 24, 16, 4, ink)
+    rect(183, 17, 12, 7, ink)
+    rect(185, 18, 8, 6, '#fff685')
+    for (let i = 0; i < 7; i++) rect(181 + i, 16 - i, 16 - i * 2, 1, '#ef4d45')
+    for (let i = 0; i < 100; i++)
+      rect(187 - i, 20 - Math.floor(i / 14), 1, 3 + Math.floor(i / 7), '#fff7bf66')
+  }
+  for (const [id, x, y, color] of [
+    [2, 25, 41, '#ef664e'],
+    [3, 66, 40, '#5373e2'],
+    [4, 103, 46, '#218868'],
+    [6, 36, 60, '#c84fa0'],
+  ]) {
+    if (!has(id)) {
+      for (let j = 0; j < 4; j++) rect(x + j * 6, y + 14, 4, 3, '#a08864')
+      continue
+    }
+    rect(x + 17, y + 2, 4, 7, ink)
+    stamp(g, house, x, y, { r: color, w: '#ffe9b4' })
+    rect(x + 5, y + 11, 3, 3, '#fff579')
+    rect(x + 16, y + 11, 3, 3, '#fff579')
+    if (id === 2) for (let i = 1; i < 5; i++) rect(x + 17 - i, y + 2 - i * 3, i + 2, 2, '#fff1d9bb')
+    if (id === 6) stamp(g, icons[['star', 'gem', 'crown', 'die'][s.tide.trophy]], x + 4, y - 6)
+  }
+  if (has(1)) {
+    for (let i = 0; i < 12; i++) rect(92 + i, 78 + i, 4, 6, '#9d513b')
+    rect(102, 89, 44, 4, ink)
+    for (let i = 0; i < 11; i++) rect(102 + 4 * i, 87, 3, 4, '#f6ac56')
+    stamp(g, boat, 129, 76)
+  }
+  if (has(5)) {
+    stamp(g, ship, 70, 10)
+    rect(62, 15, 7, 1, cream)
+    rect(58, 17, 8, 1, cream)
+  }
+  for (const [i, id] of (s.roster || []).filter((id) => id < 8).entries()) {
+    const x = [13, 72, 93, 119, 51, 57, 30, 83][i],
+      y = [58, 58, 63, 57, 43, 60, 56, 68][i]
+    stamp(g, heroes[[0, 2, 1, 0, 3, 2, 3, 1][id]], x, y, { b: palette['cpvrbgls'[id]] })
+  }
+  if (has(4)) stamp(g, icons.mochi, 110, 62)
+  return c.toDataURL()
+}
+export function lostSky() {
+  if (scenery[8]) return scenery[8]
+  const c = canvas(180, 110),
+    g = c.getContext('2d')
+  const sky = g.createLinearGradient(0, 0, 0, 110)
+  sky.addColorStop(0, '#100d40')
+  sky.addColorStop(0.54, '#533782')
+  sky.addColorStop(0.78, '#ff7bac')
+  sky.addColorStop(1, '#0e143d')
+  paint(g, 0, 0, 180, 110, sky)
+  for (let i = 0; i < 96; i++) {
+    let x = (i * 73) % 180,
+      y = (i * 17) % 81
+    paint(g, x, y, 1, 1, cream)
+    if (i % 9 === 0) paint(g, x - 1, y, 3, 1, '#ffe8c1')
+  }
+  for (let i = 0; i < 3; i++) {
+    g.strokeStyle = ['#ffffff86', '#85e8ff', '#dbc0ff'][i]
+    g.beginPath()
+    g.arc(91, 40, 21 + i * 9, 0, Math.PI * 2)
+    g.stroke()
+  }
+  stamp(g, icons.die, 85, 34)
+  for (let x = 0; x < 180; x++) {
+    const y = 70 + Math.round(Math.sin(x * 0.25) * 2 + Math.sin(x * 0.128) * 7)
+    paint(g, x, y, 1, 17, '#502279')
+    paint(g, x, 82, 1, 28, '#211d55')
+    if (x > 72 && x < 110) continue
+    paint(g, x, 93, 1, 18, '#632b70')
+    paint(g, x, 93, 1, 4, '#d15594')
+    paint(g, x, 93, 1, 1, '#fff7af')
+  }
+  for (let i = 0; i < 32; i++) paint(g, (i * 27) % 174, 82 + (i % 11), 7, 1, '#74c4e3')
+  scenery[8] = c.toDataURL()
+  return scenery[8]
+}
+export function passageMap(r) {
+  const c = canvas(180, 102),
+    g = c.getContext('2d')
+  const [, , sun, , near, sea, foam, turf, soil] = skies[r]
+  const shade = g.createLinearGradient(0, 0, 0, 102)
+  shade.addColorStop(0, sea)
+  shade.addColorStop(1, near)
+  paint(g, 0, 0, 180, 102, shade)
+  for (let i = 0; i < 105; i++) paint(g, (i * 23) % 173, (i * 29) % 102, 3 + (i % 8), 1, '#ffffff3c')
+  for (const x of [24, 68, 112, 156]) {
+    for (let j = 0; j < 18; j++) {
+      const y = 82 - j * 4,
+        u = Math.round(90 + (x - 90) * Math.sin(j * 0.178))
+      paint(g, u - 1, y - 1, 4, 4, ink)
+      paint(g, u, y, 2, 2, j < 10 ? '#fff1a4' : '#9efcea')
+    }
+    for (let j = -9; j <= 9; j++) {
+      const w = Math.round(Math.sqrt(81 - j * j) * 1.85)
+      for (const [d, k] of [
+        [7, foam],
+        [5, soil],
+        [0, turf],
+      ])
+        paint(g, x - w, 43 + j + d, w * 2, 2, k)
+    }
+  }
+  stamp(g, boat, 83, 76)
+  stamp(g, icons.crown, 83, 0)
+  for (const [i, k] of ['heart', 'chest', 'wing', 'star'].entries()) stamp(g, icons[k], 18 + i * 44, 32)
+  return c.toDataURL()
 }
