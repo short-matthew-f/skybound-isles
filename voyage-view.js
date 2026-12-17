@@ -1,3 +1,4 @@
+import { celebrateHand } from './impact.js'
 import { checkpoint, firstIsland, atVisitor, earlyAdvice } from './pacing.js'
 import { harborView } from './harbor-view.js'
 import { clears, timber, dieOf, legends, friendship, matches, epilogue, canSail, built } from './tides.js'
@@ -1175,7 +1176,20 @@ export function voyageView(ui) {
       '</div></section>'
     drawMonster(b.sprite)
   }
-  function battle(animate = 'deal') {
+  function playerLife(s, t, b) {
+    return (
+      line(
+        icon('heart') + s.hp + '/' + t.hp + '　' + icon('gem') + b.fp + '/' + t.fp + ' FP',
+        (b.charge ? '★ ' : '') + 'Turn ' + (b.turn + Number(b.hp > 0)),
+      ) + bar(s.hp, t.hp)
+    )
+  }
+  function finalVitals() {
+    const s = state()
+    game.querySelector('.player-life').innerHTML = playerLife(s, stats(s), s.battle)
+  }
+  function battle(animate = 'deal', previous) {
+    if (ui.quickFX()) animate = ''
     const s = state(),
       v = s.voyage,
       b = s.battle,
@@ -1268,7 +1282,7 @@ export function voyageView(ui) {
       tone(key === 'reroll' ? 63 : 79, 0.12)
       save()
       ui.hide()
-      battle('change')
+      battle('change', hand)
     }
     function edit(key, verbose = false) {
       const n = resultFace(b, key),
@@ -1345,7 +1359,7 @@ export function voyageView(ui) {
           b.selected = i
           if (b.lesson) b.lesson = 'edit'
           save()
-          battle('')
+          battle('select')
         },
         'cube' +
           (i === b.jammed ? ' jammed' : '') +
@@ -1354,6 +1368,7 @@ export function voyageView(ui) {
           (i === b.selected && !picking ? ' focus-die' : '') +
           (picking && i === 0 ? ' teach' : '') +
           (hand.counts[n] > 1 ? ' match' : '') +
+          (animate === 'select' && i === b.selected ? ' picked' : '') +
           (animate === 'deal' || (animate === 'change' && i === b.selected) ? ' tumble' : ''),
         'Die ' + (i + 1) + ', face ' + n,
       ),
@@ -1437,11 +1452,7 @@ export function voyageView(ui) {
       incoming +
       ' incoming</div>' +
       '<div class="player-life">' +
-      line(
-        icon('heart') + s.hp + '/' + t.hp + '　' + icon('gem') + b.fp + '/' + t.fp + ' FP',
-        (b.charge ? '★ ' : '') + 'Turn ' + (b.turn + 1),
-      ) +
-      bar(s.hp, t.hp) +
+      playerLife(s, t, b) +
       '</div>' +
       '<div class="log' +
       (hint ? ' tip' : '') +
@@ -1555,6 +1566,12 @@ export function voyageView(ui) {
       btn(text('Arts & tonics' + note('Magic • Crew • ×' + s.pots)), more) +
       '</div></section>'
     drawMonster(foeDisplay(b))
+    if (animate === 'deal') {
+      game.querySelectorAll('.cube').forEach((die, i) => {
+        die.style.animationDelay = i * 22 + 'ms'
+      })
+    }
+    if (animate === 'change' && previous) celebrateHand(game, previous, hand, b.dice, tone)
   }
-  return { port, party, forge, battle, stageWin, harbor, leave }
+  return { port, party, forge, battle, finalVitals, stageWin, harbor, leave }
 }

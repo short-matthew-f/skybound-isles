@@ -361,9 +361,6 @@ button.sea-chart span {
 .asleep b {
   animation: hop 2.5s infinite;
 }
-.rare-finish {
-  animation-duration: 1.14s;
-}
 .arena.rare-hit {
   box-shadow: inset 0 0 0 3px #ffe384;
   background-color: #493679;

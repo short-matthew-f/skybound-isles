@@ -329,34 +329,58 @@
     transform: translateY(0);
   }
 }
-.last-hit {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  background: #0b1e3e;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  pointer-events: auto;
-  animation: vanish 0.68s linear forwards;
-}
-.last-hit .arena {
-  max-width: 450px;
-  height: min(40%, 320px);
-}
-@keyframes vanish {
-  0%,
-  67% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .arena canvas,
   .arena.hit canvas,
   .arena.hit > img:first-of-type {
     animation: none;
   }
+}
+.roll-fight .bar,
+.roll-fight .bar i {
+  position: relative;
+}
+.life-trail {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: #ffd264;
+  border-top: 2px solid #fff3ba;
+}
+.finishing .arena :is(.break-goal, .tactic) {
+  visibility: hidden;
+}
+.roll-fight.finishing .intent {
+  color: var(--gold);
+  text-shadow: 1px 2px #522639;
+  white-space: nowrap;
+}
+.roll-fight.finishing .log {
+  color: var(--paper);
+}
+.finishing :is(.moves, .dice-mat, .fight-head) {
+  animation: settle 0.24s steps(6) forwards;
+}
+@keyframes settle {
+  to {
+    opacity: 0.5;
+  }
+}
+.finishing .arena #monster {
+  animation: last-strike 0.34s steps(4) forwards;
+}
+@keyframes last-strike {
+  20%,
+  44% {
+    transform: translate(6px, -2px);
+    filter: brightness(2.3) saturate(0.6);
+  }
+  72% {
+    transform: translate(-2px, 0);
+  }
+  to {
+    transform: none;
+  }
+}
+.finishing .arena .impact-label {
+  right: 7%;
 }

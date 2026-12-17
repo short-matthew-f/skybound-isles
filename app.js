@@ -1,7 +1,7 @@
 import { soundtrack } from './score.js'
 import { checkpoint } from './pacing.js'
 import { markChart, legends } from './tides.js'
-import { impact, finale } from './impact.js'
+import { impact, victoryTime } from './impact.js'
 import { voyageView } from './voyage-view.js'
 import { describe, gearRules, recruit } from './dice.js'
 import { finishStage, unlocked } from './voyage.js'
@@ -86,6 +86,7 @@ let s = migrate(load(slot)),
   timer,
   hold,
   toastTimer,
+  pendingWin,
   audio,
   stamp = Date.now()
 const act = () => story[s.r],
@@ -132,9 +133,9 @@ setInterval(() => {
   if (cfg.music && audio && !document.hidden)
     scoreMusic.tick(playing ? s : null, !!modal.querySelector('.town'))
 }, 40)
-function ding() {
+function ding(boss = false) {
   const r = s?.voyage?.beyond ? 8 : (s?.voyage?.r ?? s?.r ?? 0)
-  const win = s?.voyage?.stage === 6 || s?.battle?.hp === 0
+  const win = boss || s?.voyage?.stage === 6 || s?.battle?.hp === 0
   const melody = win ? [0, 4, 7, 12, 7, 12, 16] : [0, 4, 7, 12]
   scoreMusic.stinger(melody.length * 96)
   melody.forEach((n, i) =>
@@ -172,7 +173,7 @@ function prune() {
 }
 document.addEventListener('click', (e) => {
   const el = e.target.closest('button')
-  if (!el || el.disabled) return
+  if (pendingWin || !el || el.disabled) return
   let fn = handlers.get(+el.dataset.id)
   if (fn) {
     tone()
@@ -655,7 +656,7 @@ game.addEventListener('pointerdown', (e) => {
 })
 for (let k of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(k, () => clearInterval(hold))
 window.addEventListener('keydown', (e) => {
-  if (!playing || s.sailing || modal.innerHTML || s.battle) return
+  if (!playing || pendingWin || s.sailing || modal.innerHTML || s.battle) return
   let d = ['ArrowUp', 'ArrowLeft', 'ArrowRight', 'ArrowDown'].indexOf(e.key)
   if (d >= 0) {
     e.preventDefault()
@@ -825,10 +826,16 @@ function interact(o) {
   }
 }
 function complete() {
+  const present = clearArea()
+  ding()
+  close()
+  present()
+}
+// Apply the unlock now, even if the victory animation is still playing.
+function clearArea() {
   if (trialFloors.includes(s.f) && !flag(s, 'solved')) {
     mark(s, 'trial')
-    close()
-    return trial()
+    return trial
   }
   const z = zone(s),
     a = act(),
@@ -851,19 +858,17 @@ function complete() {
               ? 'The path deeper into the vault opens.'
               : a.lines[f - 1 - (f > 3 ? 1 : 0)]
   if (f === 6 && s.r < 7) s.zones[s.r + 1].open = true
-  save()
-  ding()
-  close()
-  talk(
-    f === 3 ? a.guest + ' joins you' : f === 6 ? a.title : 'Seal broken',
-    [msg, ...(level ? [level] : [])],
-    () => {
-      if (f === 6 && s.r === 7) return ending()
-      if (f === 6 || f === 9) return enter(s.r, 0)
-      close()
-    },
-    f === 6 || f === 9 ? 'Continue' : 'Explore',
-  )
+  return () =>
+    talk(
+      f === 3 ? a.guest + ' joins you' : f === 6 ? a.title : 'Seal broken',
+      [msg, ...(level ? [level] : [])],
+      () => {
+        if (f === 6 && s.r === 7) return ending()
+        if (f === 6 || f === 9) return enter(s.r, 0)
+        close()
+      },
+      f === 6 || f === 9 ? 'Continue' : 'Explore',
+    )
 }
 function ending() {
   panel(
@@ -1263,6 +1268,7 @@ const views = voyageView({
   hide,
   ding,
   tone,
+  quickFX: () => !!cfg.quickFX,
   save,
   game,
   pack,
@@ -1313,38 +1319,73 @@ function battleView() {
 }
 function fight(key) {
   const b = s.battle
+  const before = {
+    enemy: $('.enemy-life .bar i').style.width,
+    player: $('.player-life .bar i').style.width,
+  }
   b.startPots ??= s.pots
   if (!turn(s, key)) return
-  if (b.fx.rare && !cfg.quickFX) scoreMusic.stinger(1200)
   b.fx.fast = !!cfg.quickFX
   if (b.hp) {
+    if (b.fx.rare && !cfg.quickFX) scoreMusic.stinger(1200)
     render()
-    impact($('.arena'), b, tone)
+    impact($('.arena'), b, tone, before)
     return
   }
-  if (s.voyage) {
-    const arena = $('.arena')
-    finishStage(s)
+
+  // Keep the live battlefield in place, but bank everything before the pause.
+  // A reload during the last hit must resume at the already rolled rewards.
+  const delay = victoryTime(b)
+  let prizes, present
+  if (delay) views.finalVitals()
+  if (s.voyage) finishStage(s)
+  else {
+    prizes = reward(s)
+    if (b.kind === 'boss' || (b.kind === 'elite' && (s.f === 1 || flag(s, 'elite', 1 - b.id))))
+      present = clearArea()
+  }
+  save()
+  function reveal() {
+    pendingWin = null
     close()
-    finale(arena, b, tone)
-    if (!b.fx.rare || cfg.quickFX) ding()
-    return
+    present?.()
+    if (prizes) toast(prizes.join(' • '))
+    if (delay && !document.hidden) {
+      $('.win-heading')?.animate?.(
+        [
+          { transform: 'translateY(6px)', opacity: 0.5 },
+          { transform: 'translateY(-2px)' },
+          { transform: 'none', opacity: 1 },
+        ],
+        { duration: 240, easing: 'steps(5)' },
+      )
+    }
+    prune()
   }
-  const prizes = reward(s),
-    next = b.kind === 'boss' || (b.kind === 'elite' && (s.f === 1 || flag(s, 'elite', 1 - b.id)))
-  ding()
-  if (next) {
-    complete()
-    toast(prizes.join(' • '))
-    return
+  const fanfare = () => {
+    if (!document.hidden) ding(b.kind === 'boss')
   }
-  close()
-  toast(prizes.join(' • '))
+  if (!delay) {
+    fanfare()
+    return reveal()
+  }
+  game.inert = true
+  scoreMusic.stinger(delay)
+  // Begin the victory phrase during the celebration and resolve it on the reward screen.
+  const music = setTimeout(fanfare, delay - (b.kind === 'boss' ? 550 : 275))
+  const timeout = setTimeout(reveal, delay)
+  pendingWin = () => {
+    clearTimeout(music)
+    clearTimeout(timeout)
+    reveal()
+  }
+  impact($('.arena'), b, tone, before)
 }
 window.addEventListener('pagehide', save)
 setInterval(save, 9000)
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
+    pendingWin?.()
     stop()
     save()
   }
@@ -1354,7 +1395,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   let reload = false,
     initial = !!navigator.serviceWorker.controller
   function applyRelease() {
-    if (modal.innerHTML || route.length || document.hidden) {
+    if (pendingWin || modal.innerHTML || route.length || document.hidden) {
       setTimeout(applyRelease, 1000)
       return
     }
@@ -1389,6 +1430,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   } catch {}
 }
 function openPlanner() {
+  pendingWin?.()
   if (location.hash === '#voyages') {
     history.replaceState(null, '', location.pathname + location.search)
     return voyages()

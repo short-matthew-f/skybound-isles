@@ -337,7 +337,7 @@ export function pattern(d) {
   ]
   const [name, bonus] = choices.reduce((a, b) => (b[1] > a[1] ? b : a))
   const faces = name === sequence?.[0] ? Array.from({ length: run }, (_, i) => start + i).join('–') : ''
-  return { name, bonus, counts, run, faces, top, pairs, sum: d.reduce((a, b) => a + b, 0) }
+  return { name, bonus, counts, run, start, faces, top, pairs, sum: d.reduce((a, b) => a + b, 0) }
 }
 export function score(s, t) {
   const kit = diceKit(s, t),
