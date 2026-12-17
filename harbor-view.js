@@ -92,6 +92,8 @@ export function harborView(ui) {
     const s = state(),
       d = settle(s)
     const ready = timber(s)
+    const early = ui.tips() && clears(s) < 2
+    const firstBuild = early && ready > 0 && !d.town.length
     const projects = () =>
       page(
         'Rebuild Gullhaven',
@@ -99,15 +101,21 @@ export function harborView(ui) {
           small(
             'Earn one timber for each new island cleared, and one more for its first Heat clear. Each project costs one timber.',
           ) +
+          (firstBuild ? tag('Try the Lighthouse for healing') : '') +
           list(buildings, ([title, n, hint], i) =>
-            entry(
-              icon(['star', 'wave', 'chest', 'crown', 'wing', 'atlas', 'map'][i]),
-              title + ' • ' + (built(s, i) ? 'Built' : clears(s) < n ? 'Clear ' + n + ' worlds' : '1 timber'),
-              hint,
-              !built(s, i) && clears(s) >= n && ready ? feedback(() => restore(s, i), town) : null,
-              built(s, i) ? 'done' : '',
-            ),
+            early && clears(s) && n > clears(s)
+              ? ''
+              : entry(
+                  icon(['star', 'wave', 'chest', 'crown', 'wing', 'atlas', 'map'][i]),
+                  title +
+                    ' • ' +
+                    (built(s, i) ? 'Built' : clears(s) < n ? 'Clear ' + n + ' worlds' : '1 timber'),
+                  hint,
+                  !built(s, i) && clears(s) >= n && ready ? feedback(() => restore(s, i), town) : null,
+                  built(s, i) ? 'done' : '',
+                ),
           ) +
+          (early && clears(s) ? small('More projects open as you clear new islands.') : '') +
           (d.town.length === buildings.length
             ? tag('Master shipyard') +
               small(
@@ -217,7 +225,11 @@ export function harborView(ui) {
         (built(s, 4) && s.party.length ? portrait(s.party.at(-1)) : '') +
         '</div>' +
         line(badge('star', ready + ' timber'), d.town.length + '/7 built') +
-        small(d.news[0] || '“Give us one safe horizon and we can start again.”  — Ida') +
+        small(
+          firstBuild
+            ? '“With one timber we can light the beam again.” — Ida'
+            : d.news[0] || '“Give us one safe horizon and we can start again.”  — Ida',
+        ) +
         row(
           primary(d.town.length === 7 ? 'Shipyard' : ready ? 'Build +' : 'Projects', projects),
           btn('Journal', () => journal(town)),
@@ -233,6 +245,7 @@ export function harborView(ui) {
         (sword?.use >= 6 && !d.vow
           ? entry(icon('argument'), 'A smith’s offer', 'The sword grows quiet.', offer)
           : '') +
+        (early ? '<details class="optional"><summary>Secrets, egg &amp; harbor vault</summary>' : '') +
         entry(
           actor(31),
           canSail(s) ? 'World 09 • Everafter' : 'The seventh face',
@@ -275,6 +288,7 @@ export function harborView(ui) {
               : null,
           ),
         ) +
+        (early ? '</details>' : '') +
         tag('Neighbors') +
         list(
           s.roster.filter((i) => i < 8 || i >= 12),
@@ -319,7 +333,7 @@ export function harborView(ui) {
           return entry(
             id === 'star' ? actor(31) : icon(['die', 'crown', 'wave', 'fang', 'gem', 'chest'][i]),
             title + (d.die === id ? ' ✓' : ''),
-            open ? info : goal + ' • ' + info,
+            open ? info : goal,
             open
               ? feedback(
                   () => tune(s, id),

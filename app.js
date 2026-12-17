@@ -1,9 +1,10 @@
 import { soundtrack } from './score.js'
+import { checkpoint } from './pacing.js'
 import { markChart, legends } from './tides.js'
 import { impact, finale } from './impact.js'
 import { voyageView } from './voyage-view.js'
 import { describe, gearRules, recruit } from './dice.js'
-import { finishStage, returnToPort, unlocked } from './voyage.js'
+import { finishStage, unlocked } from './voyage.js'
 import { showTree } from './star-view.js'
 import { challenge, trialFloors } from './trials.js'
 import { story, endings, letters } from './story.js'
@@ -101,8 +102,10 @@ function save() {
   stamp = Date.now()
   try {
     localStorage.setItem(slot, JSON.stringify(s))
+    return true
   } catch {
-    toast('Storage unavailable • Save at risk')
+    toast('Storage unavailable • Keep this game open')
+    return false
   }
 }
 function tone(n = 72, d = 0.06, g = 0.035, kind = 'square', music = false) {
@@ -262,7 +265,8 @@ function noteMode() {
   return '<p>Choose how to begin. You can switch modes in town or at port. Starting a new hero will replace your current save after confirmation.</p>'
 }
 function home() {
-  save()
+  if (playing && !save()) return false
+  const here = s && checkpoint(s)
   playing = false
   stop()
   modal.innerHTML = ''
@@ -278,7 +282,17 @@ function home() {
     logo() +
     '</div><div class="menu">' +
     (s
-      ? primary(icon('play') + 'Continue', resume) +
+      ? btn(
+          icon('play') +
+            '<span><span>Continue</span><small>' +
+            here.place +
+            ' • ' +
+            here.step +
+            '</small></span>',
+          resume,
+          'primary continue',
+          'aria-label="Continue"',
+        ) +
         (!s.sailing && !s.battle ? btn(icon('die') + 'Dice Voyages', voyages) : '') +
         btn(icon('star') + 'New Game', () => panel('Start over?', noteMode() + modeButtons()))
       : modeButtons()) +
@@ -293,7 +307,7 @@ function toggleTips() {
   storePrefs()
 }
 function whereabouts() {
-  return s.sailing ? story[s.world].town + (s.voyage ? ' • Voyage' : ' • Port') : loc()
+  return s.sailing ? checkpoint(s).place + (s.voyage ? ' • Voyage' : ' • Port') : loc()
 }
 function settings() {
   const option = (k, l) =>
@@ -352,10 +366,11 @@ function help(back = close) {
     [
       'book',
       'Voyage quests',
-      'Win six fights to finish a chapter. Win fight one to choose a calling. It shapes your dice for that voyage. Tap its name under the dice to see which gear, skills and allies boost it. The next four wins offer extra powers. At each fork, visit port to heal or hunt for a relic. Use the hunt hand once and win to keep the relic.',
+      'Win six fights to finish a chapter. Your first victory offers a calling for this voyage. Tap its name in battle to see what boosts it. The next four wins each grant a power.',
+      'On the chart, take Port to heal or Hunt for a relic. For a hunt, play the requested hand once and win. Tap the map for optional stops. Home in port holds your dice case and journal.',
       'Recover a die stolen by Captain Vix or beat Mirror Maw with a different hand. Win to open a secret route for special gear. Market deals, wagers and sacrifices are optional.',
       'Open Quests at port, between fights or from the battle heading. A companion’s request counts one win per fight if you played the right hand. Two such wins earn gems, a letter and a new dice power for that ally.',
-      'You can always retry. End voyage keeps your loot, request progress and recruits. Your temporary powers expire and you start at fight one next time.',
+      'Pause and save to return to this exact turn. Retry restores your supplies. End voyage keeps loot, request progress and recruits, but ends your run and its powers.',
     ],
     [
       'bag',
@@ -414,7 +429,7 @@ function choose(dice = sailing) {
     'Choose a class',
     '<small>' +
       (sailing
-        ? 'Dice Voyages • Six fights per island. Shape your dice with gear and skills.'
+        ? 'Six fights per island. Pause after any turn. Vanguard is a steady first choice.'
         : 'Explore on foot • Walk the islands, meet locals and solve puzzles.') +
       '</small>' +
       '<div class="classes">' +
@@ -1268,7 +1283,14 @@ function battleView() {
   if (!s.hp) {
     panel(
       'Fallen',
-      '<p>No gear or progress lost. Retry at full life with your battle supplies restored.</p>' +
+      '<p>You keep your gear and rewards. Retry this fight at full life with your supplies restored.</p>' +
+        (tips() && s.voyage
+          ? '<small>' +
+            (b.kind === 'boss'
+              ? 'Try Guard before a big hit. It also restores focus for ' + classes[s.c][2] + '.'
+              : 'Running low on life? Open Arts & tonics for a healing tonic.') +
+            '</small>'
+          : '') +
         primary('Retry battle', () => {
           s.hp = stats({ ...s, battle: null }).hp
           s.pots = b.startPots ?? s.pots
@@ -1276,13 +1298,15 @@ function battleView() {
           encounter(s, b.kind, b.id)
           close()
         }) +
-        btn(s.voyage ? 'End voyage & keep loot' : 'Rest & regroup', () => {
-          if (s.voyage) returnToPort(s)
-          s.battle = null
-          s.hp = t.hp
-          s.pots = b.startPots ?? s.pots
-          close()
-        }),
+        btn('Save & return to title', home) +
+        (s.voyage
+          ? btn('End voyage & keep loot', views.leave)
+          : btn('Rest & regroup', () => {
+              s.battle = null
+              s.hp = t.hp
+              s.pots = b.startPots ?? s.pots
+              close()
+            })),
       null,
     )
   }
@@ -1375,16 +1399,19 @@ function openPlanner() {
 }
 window.addEventListener('hashchange', openPlanner)
 openPlanner()
-function trial() {
-  const puzzle = challenge(s.r, s.f)
+function trial(restart = false) {
+  const puzzle = challenge(s.r, s.f, restart ? null : flag(s, 'board'))
   function update() {
     const { name, rules, status, tiles, cols, done, log, tip } = puzzle.view()
     if (done) {
+      mark(s, 'board', 0, null)
       mark(s, 'solved')
       s.gems += 2
       toast('Gate opened • +2 gems')
       return complete()
     }
+    mark(s, 'board', 0, puzzle.snapshot())
+    save()
     const tile = (t, i) =>
       btn(
         typeof t.symbol === 'string' && /^[a-z]/.test(t.symbol) ? icon(t.symbol) : t.symbol,
@@ -1409,14 +1436,15 @@ function trial() {
         tiles.map(tile).join('') +
         '</div>' +
         row(
-          btn('Restart', trial),
+          btn('Restart', () => trial(true)),
           btn('Hint', () => {
             puzzle.assist()
             update()
           }),
         ) +
         log.map((l) => '<small>' + l + '</small>').join('') +
-        btn('Leave • Retry at north gate', close),
+        btn('Leave • Resume at north gate', close) +
+        btn('Save & return to title', home),
       close,
     )
   }

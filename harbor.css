@@ -490,3 +490,173 @@ button.sea-chart span {
     font-size: 15px;
   }
 }
+
+/* Short sessions and the first voyage */
+.menu .continue {
+  height: clamp(62px, 9vh, 84px) !important;
+  gap: 10px;
+}
+.menu .continue small {
+  display: block;
+  color: #432841;
+  margin-top: 5px;
+  font: 19px/1 Text;
+}
+.panel .leave-run {
+  color: #ffb7a7;
+  margin-top: 12px;
+}
+details.optional {
+  color: #cce9ff;
+}
+details.optional summary {
+  display: list-item;
+  padding: 12px 10px;
+  border-block: 1px solid #4e6c94;
+  color: #94ecff;
+  cursor: pointer;
+  font: 700 18px Pixel;
+}
+details.optional[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.console.draft.guided .blessings {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.guided .calling.suggested {
+  flex-direction: row;
+  grid-column: 1/-1;
+  gap: 12px;
+  padding: 13px 18px 16px 8px;
+  background: linear-gradient(130deg, #5b3987, #292253);
+  --accent: #ffdc6d !important;
+  text-align: left;
+}
+.guided .calling.suggested .actor {
+  height: clamp(66px, 14cqh, 128px);
+}
+.suggested em {
+  display: block;
+  margin-bottom: 5px;
+  color: #94ffea;
+  font: 18px Text;
+}
+.guided .calling.suggested small {
+  text-wrap: pretty;
+  font: 20px/1 Text;
+}
+.guided .alternatives {
+  grid-column: 1/-1;
+  font: 19px Text;
+  color: #c3e3ff;
+  margin-top: 5px;
+}
+.guided .calling:not(.suggested) {
+  background: #152c51;
+  justify-content: center;
+  font: 700 clamp(15px, 4.6vw, 20px) Pixel;
+  padding: 7px 1px 10px;
+}
+.guided .calling:not(.suggested) .actor {
+  height: clamp(46px, 10cqh, 86px);
+}
+.guided .calling:not(.suggested) > b {
+  display: none;
+}
+.guided .calling:not(.suggested) span {
+  flex: none;
+}
+.options-row,
+.rest-row {
+  gap: 6px;
+}
+.console .options-row button,
+.console .rest-row button {
+  font: 20px Text;
+  padding: 4px 1px;
+  min-height: 44px;
+}
+.rest-row button.pause-save {
+  color: #99f7de;
+  background: #103c4b;
+  box-shadow:
+    inset 0 0 0 2px #42918b,
+    inset 0 -5px #092635;
+}
+.rest-row img {
+  width: 19px;
+}
+@container playfield (max-height:685px) or (max-width:355px) {
+  .guided .calling.suggested {
+    padding: 7px 12px 9px 5px;
+    gap: 6px;
+  }
+  .guided .calling.suggested .actor {
+    height: 12cqh;
+  }
+  .guided .calling.suggested small {
+    font-size: 17px;
+  }
+  .guided .calling:not(.suggested) {
+    line-height: 1.05;
+    font-size: 15px;
+  }
+  .guided .calling:not(.suggested) .actor {
+    height: 8cqh;
+  }
+  .guided .alternatives {
+    margin: 0;
+    font-size: 17px;
+  }
+  .console .options-row button,
+  .console .rest-row button {
+    font-size: 17px;
+    min-height: 40px;
+    gap: 3px;
+  }
+  .options-row,
+  .rest-row {
+    gap: 4px;
+  }
+}
+
+.console .after-voyage button {
+  font: 700 17px Pixel;
+  padding: 5px 1px;
+}
+.port .sail-row .repeat-run {
+  width: 24%;
+  font: 20px Text;
+  padding: 4px;
+}
+.port .first-timber {
+  min-height: 40px;
+  padding: 6px 2px;
+  background: #125858;
+  box-shadow:
+    inset 0 0 0 2px #51c8b4,
+    inset 0 -5px #0b383e;
+  color: #a6ffce;
+  font: 21px Text;
+}
+.port .first-timber img {
+  width: 23px;
+}
+.port .easy-port button {
+  min-height: 48px;
+  font-size: 18px;
+}
+@container playfield (max-width:355px) {
+  .port .sail-row:has(.repeat-run) .primary {
+    font-size: 17px;
+  }
+  .port .easy-port button {
+    font-size: 16px;
+  }
+  .console .after-voyage button {
+    font-size: 15px;
+  }
+}

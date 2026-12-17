@@ -1,3 +1,4 @@
+import { firstIsland } from './pacing.js'
 import { trick } from './tides.js'
 import { finishStage } from './voyage.js'
 import { callings, bondsFor, targets, targetEffects, travelFoes, aim, reclaim } from './tempest.js'
@@ -13,7 +14,7 @@ const item = (id) => gear[id][0]
 const tint = (c) => 'style="--accent:' + c.color + '"'
 const details = {
   gambler:
-    'Reroll to build damage. Each 1 still showing when you act costs 6% of max life, down to 1 HP. Edit risky faces before committing.',
+    'No reroll, no risk. Each reroll adds damage. After a reroll, each 1 left when you act costs 6% of max life, down to 1 HP. Edit away any 1s to stay safe.',
   frostMage:
     'Play 3 consecutive faces in any order to stop the incoming hit. Your next damaging move shatters the ice for 2 magic shards. Shattering and freezing alternate.',
   bloodKnight:
@@ -32,21 +33,35 @@ export function tempestView(ui, die) {
       c = callings[key]
     const active = bondsFor({ ...s, voyage: { ...v, calling: key } }, stats(s))
     const labels = links(c)
+    const first = selecting && ui.tips() && firstIsland(s)
+    const combo =
+      tag('Build • ' + active.filter((x) => x[1]).length + '/4') +
+      small(c.combo) +
+      '<div class="deck">' +
+      active
+        .map(([, on], i) =>
+          line(labels[i], on ? '✓ Active' : first ? 'Optional' : ['Pack', 'Learn', 'Equip', 'Pack'][i]),
+        )
+        .join('') +
+      '</div>'
     panel(
       c.name,
       '<div class="call-detail" ' +
         tint(c) +
         '>' +
         actor(c.art) +
-        text(details[key]) +
+        text(
+          first && key === 'summoner'
+            ? 'Play a pair and attack. A spirit and your crew strike with you. Their damage is already in the preview.'
+            : details[key],
+        ) +
         '</div>' +
-        tag('Build • ' + active.filter((x) => x[1]).length + '/4') +
-        small(c.combo) +
-        '<div class="deck">' +
-        active
-          .map(([, on], i) => line(labels[i], on ? '✓ Active' : ['Pack', 'Learn', 'Equip', 'Pack'][i]))
-          .join('') +
-        '</div>' +
+        (first
+          ? '<details class="optional"><summary>Extra bonuses</summary>' +
+            (key === 'summoner' ? small(details[key]) : '') +
+            combo +
+            '</details>'
+          : combo) +
         (selecting
           ? small('Lasts until you leave this voyage. Choose any calling again next time.') +
             primary('Choose ' + c.name, () => {
@@ -64,16 +79,30 @@ export function tempestView(ui, die) {
       'calling-sheet',
     )
   }
-  function pick(key) {
+  function pick(key, spotlight = false) {
     const c = callings[key]
     return btn(
-      actor(c.art) + text('<b>' + c.name + '</b>' + small(c.tip)) + '<b>›</b>',
+      actor(c.art) +
+        text(
+          (spotlight && key === 'summoner' ? '<em>Try first</em>' : '') +
+            '<b>' +
+            c.name +
+            '</b>' +
+            (spotlight && key !== 'summoner'
+              ? ''
+              : small(
+                  spotlight && state().party.includes(8)
+                    ? 'Match two dice and attack. Mochi joins in!'
+                    : c.tip,
+                )),
+        ) +
+        '<b>›</b>',
       () => info(key, true),
-      'calling blessing',
+      'calling blessing' + (spotlight && key === 'summoner' ? ' suggested' : ''),
       tint(c) + ' aria-label="' + c.name + '"',
     )
   }
-  function visitor(s, v) {
+  function visitor(s, v, pause) {
     const { visit, stage, calling, r } = v,
       c = callings[calling],
       early = stage === 2
@@ -250,7 +279,15 @@ export function tempestView(ui, die) {
       ' gems</div>' +
       (visit.result
         ? primary('Open chart', deal('leave'))
-        : small('Choose one deal or pass freely.') + actions + btn('Pass • Open chart', deal('leave'))) +
+        : small('Optional • Choose one deal or keep your supplies.') +
+          actions +
+          '<div class="row">' +
+          btn('Back to chart', () => {
+            delete visit.open
+            close()
+          }) +
+          btn('Pause', pause) +
+          '</div>') +
       '</section>'
     paintActors(game)
   }

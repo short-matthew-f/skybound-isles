@@ -310,7 +310,11 @@ export function showTree(s, { btn, primary, panel, close, ding, save, tips = tru
         overview(s, btn, open) +
         '<div class="section-key">' +
         (tips && !trial && !s.perks.length
-          ? 'Tap a section. Learn its first skill, then branch out to gain dice powers. You can refund points here.'
+          ? 'Try ' +
+            (s.c % 2 ? 'Magic' : 'Strength') +
+            ' first to boost your ' +
+            (s.c % 2 ? 'spells' : 'attacks') +
+            '. You can refund points for free.'
           : 'Select a section to explore its paths.') +
         '</div>' +
         '<div class="sky-sections">' +

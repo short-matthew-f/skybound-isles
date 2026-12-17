@@ -2,7 +2,7 @@ import { rng } from './world.js'
 // All boards are generated from a known solution. Hints give the next safe move.
 export const trialFloors = [2, 4, 5, 7, 8]
 const puzzles = ['Lantern watch', 'Sunken circuit', 'Cargo scales', 'The brass lock', 'Starlight trail']
-export function challenge(r, f) {
+export function challenge(r, f, saved) {
   const type = (trialFloors.indexOf(f) + r) % 5,
     rand = rng(12491 + r * 72833 + f * 987654)
   const shuffle = (a) => {
@@ -63,17 +63,9 @@ export function challenge(r, f) {
     if (type === 3) {
       chosen = toggle(chosen, i)
       if (chosen.length === 3) {
-        const right = chosen.filter((v, j) => code[j] === v).length,
-          present = chosen.filter((v) => code.includes(v)).length
-        history.unshift(
-          chosen.map((v) => v + 1).join(' ') +
-            '　•　' +
-            right +
-            ' exact, ' +
-            (present - right) +
-            ' misplaced',
-        )
-        done = right === 3
+        history.unshift(chosen)
+        history.length = Math.min(history.length, 6)
+        done = chosen.every((v, j) => code[j] === v)
         chosen = []
       }
     }
@@ -130,7 +122,13 @@ export function challenge(r, f) {
         chosen.map((v) => v + 1).join('  ') + ' ' + ' _ '.repeat(Math.max(0, 3 - chosen.length)),
         chosen.length + ' / ' + route.length,
       ][type],
-      log: history.slice(0, 6),
+      log: history.map((guess) => {
+        const right = guess.filter((v, j) => code[j] === v).length
+        const present = guess.filter((v) => code.includes(v)).length
+        return (
+          guess.map((v) => v + 1).join(' ') + '　•　' + right + ' exact, ' + (present - right) + ' misplaced'
+        )
+      }),
       tiles: Array.from({ length: size }, (_, i) => {
         const active = chosen.includes(i),
           match = paired.includes(i)
@@ -150,5 +148,29 @@ export function challenge(r, f) {
       }),
     }
   }
-  return { view, press, assist }
+  // Keep only the current board and the six visible guesses. Seeds still
+  // generate the same solution. Restore a requested hint from that board.
+  if (saved && saved.type === type) {
+    const indices = (a, n) =>
+      Array.isArray(a) && a.every((i) => Number.isInteger(i) && i >= 0 && i < n) ? [...a] : []
+    chosen = indices(saved.chosen, [16, 9, 9, 6, 16][type])
+    paired = indices(saved.paired, 16)
+    moves = indices(saved.moves, 9)
+    history = Array.isArray(saved.history)
+      ? saved.history
+          .slice(0, 6)
+          .map((a) => indices(a, 6))
+          .filter((a) => a.length === 3)
+      : []
+    if (saved.help) assist()
+  }
+  const snapshot = () => ({
+    type,
+    chosen: [...chosen],
+    paired: [...paired],
+    moves: [...moves],
+    history: [...history],
+    help: !!(hint.length || tip),
+  })
+  return { view, press, assist, snapshot }
 }

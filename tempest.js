@@ -6,7 +6,7 @@ export const callings = {
     art: 4,
     charm: 'coin',
     color: '#ffd164',
-    tip: 'Rerolls add +0.20 each. End with a 1 and lose life.',
+    tip: 'Reroll for power. Then each 1 costs life.',
     perks: ['jackpot', 'insurance'],
     gear: 'boots',
     path: 'Fortune',
@@ -18,7 +18,7 @@ export const callings = {
     art: 5,
     charm: 'rime',
     color: '#8decff',
-    tip: '3 in a row freeze. Hit next to shatter into shards.',
+    tip: 'Roll a Run to freeze. Attack again to shatter.',
     perks: ['blizzard', 'snowblind'],
     gear: 'stone',
     path: 'Storm',
@@ -42,7 +42,7 @@ export const callings = {
     art: 7,
     charm: 'paw',
     color: '#c9adff',
-    tip: 'Pairs call a spirit. Both allies join the attack.',
+    tip: 'Match dice to call a spirit and your crew.',
     perks: ['chorusCall', 'stampede'],
     gear: 'lamp',
     path: 'Kinship',
@@ -106,8 +106,12 @@ export function combo(s, t, kit, h, record) {
       record('power', 'Gambler', bonus)
       if (has('insurance')) record('block', 'Insurance', spent * 10)
       if (has('jackpot') && spent && h.counts[6] >= 2) record('power', 'Jackpot', 120)
-      out.risk = Math.min(Math.max(0, s.hp - 1), Math.ceil(t.hp * 0.06) * h.counts[1])
-      out.tip = 'Rolls +' + (bonus / 100).toFixed(2) + (out.risk ? ' • Risk −' + out.risk + ' HP' : ' • Safe')
+      // A wager starts only when the player chooses to reroll. Reclaiming,
+      // holding, banking and edits never count as bets.
+      out.risk = spent > 0 ? Math.min(Math.max(0, s.hp - 1), Math.ceil(t.hp * 0.06) * h.counts[1]) : 0
+      out.tip = !spent
+        ? 'Reroll to bet • 1s cost HP'
+        : 'Rolls +' + (bonus / 100).toFixed(2) + (out.risk ? ' • Risk −' + out.risk + ' HP' : ' • Safe')
       break
     }
     case 'frostMage':

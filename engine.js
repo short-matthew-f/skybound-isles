@@ -389,7 +389,7 @@ export function intent(s) {
   if ((i === 1 || i === 4) && t.ward) damage = Math.ceil(damage * (1 - Math.min(0.85, t.ward / 100)))
   if (t.shell && !b.firstHit) damage = Math.ceil(damage / 2)
   const special = [
-    'Steals focus',
+    v?.heat === 0 ? 'Steals 1 FP' : 'Steals focus',
     'Drains life',
     'Delays ally',
     'Rekindles',
@@ -647,7 +647,8 @@ export function turn(s, k, rand = Math.random) {
   if (hit) b.firstHit = true
   if (e.i === 3 && hit && !guard) b.fp -= 2
   if (e.i === 4 && hit && !guard) {
-    if ([0, 4, 7].includes(r)) b.fp = 0
+    if (r === 0 && s.voyage?.heat === 0) b.fp -= 1
+    else if ([0, 4, 7].includes(r)) b.fp = 0
     if ([2, 5].includes(r)) b.cd += 2
     if ([1, 3, 6, 7].includes(r)) b.hp = Math.min(b.max, b.hp + Math.ceil(b.max * 0.06))
   }

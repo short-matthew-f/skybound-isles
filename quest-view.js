@@ -1,3 +1,4 @@
+import { firstIsland } from './pacing.js'
 import { built } from './tides.js'
 import { icon, host, portrait, landscape } from './art.js'
 import { story, endings, letters } from './story.js'
@@ -170,11 +171,13 @@ export function questView({ state, panel, btn, primary, close, tag, game, tips, 
       ) +
       '</div>' +
       small(
-        'Boss loot • ' +
-          gear[s.hunt][0] +
-          ' ×' +
-          (haul(s.heat) + Number(!!built(s, 3))) +
-          ' • Change at port',
+        tips() && firstIsland(s)
+          ? 'No timer • Pause and save after any turn.'
+          : 'Boss loot • ' +
+              gear[s.hunt][0] +
+              ' ×' +
+              (haul(s.heat) + Number(!!built(s, 3))) +
+              ' • Change at port',
       ) +
       '</section>'
   }
@@ -227,8 +230,8 @@ export function questView({ state, panel, btn, primary, close, tag, game, tips, 
           (tips()
             ? small(
                 r === 0
-                  ? 'Timber earned! Return to port and open Home to build. Equip a new die in Dice.'
-                  : 'New timber and a lost page • Return to port to build or raise Heat.',
+                  ? 'Pip can join your crew now. He can heal you in battle.'
+                  : 'A page in your journal tells more of the story.',
               )
             : '') +
           primary('See rewards', () => {
